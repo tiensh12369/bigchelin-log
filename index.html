@@ -3,7 +3,17 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="빅슐랭.log">
+<meta property="og:title" content="빅슐랭.log">
+<meta property="og:description" content="빅데이터 랩 전용 점메추 · 저메추 · 회식장소 지도">
+<meta property="og:image" content="https://tiensh12369.github.io/bigchelin-log/icon-512.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>빅슐랭.log</title>
 <style>
 :root {
@@ -1597,6 +1607,9 @@ if (localStorage.getItem('bigchelin_unlock') === PIN_HASH) {
   updateNickBtn(); loadData();
 } else {
   $('pinInput').focus();
+}
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 </script>
 </body>
