@@ -545,7 +545,7 @@ button.pill.accent:hover { background: #1d4ed8; }
 <div id="pinBanner" hidden>지도에서 식당 위치를 클릭하세요 <button type="button" id="cancelPinBtn">취소</button></div>
 <div id="toast" role="status" hidden></div>
 
-<script src="config.js?v=2"></script>
+<script src="config.js?v=3"></script>
 <script>
 const $ = id => document.getElementById(id);
 const num = (x, d = 0) => x.toLocaleString('ko', { maximumFractionDigits: d });
@@ -797,9 +797,18 @@ async function votePlace(id, kind) {
   paint();
   if (USE_SB) {
     try {
-      await sbFetch(`places?id=eq.${encodeURIComponent(id)}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ likes: p.likes || 0, dislikes: p.dislikes || 0 })
+      await sbFetch('places?on_conflict=id', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify({
+          id: p.id, name: p.name, category: p.category || 'none',
+          lat: p.lat, lng: p.lng, memo: p.memo || '',
+          likes: p.likes || 0, dislikes: p.dislikes || 0,
+          balance: p.balance ?? null,
+          balance_updated_at: p.balance_updated_at || null,
+          balance_updated_by: p.balance_updated_by || null,
+          author: p.author || '초기등록'
+        })
       });
     } catch {}
   }
@@ -885,11 +894,18 @@ async function updateBalance(mode) {
     saveLocal();
   } else {
     try {
-      await sbFetch(`places?id=eq.${encodeURIComponent(p.id)}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ balance: next, balance_updated_at: nowIso, balance_updated_by: who })
+      await sbFetch('places?on_conflict=id', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify({
+          id: p.id, name: p.name, category: p.category || 'lab',
+          lat: p.lat, lng: p.lng, memo: p.memo || '',
+          likes: p.likes || 0, dislikes: p.dislikes || 0,
+          balance: next, balance_updated_at: nowIso, balance_updated_by: who,
+          author: p.author || '초기등록'
+        })
       });
-    } catch { toast('DB 잔액 저장 실패 (SQL 컬럼 추가 확인 필요)'); }
+    } catch { toast('DB 잔액 저장 실패'); }
   }
   const logBody = mode === 'spend'
     ? `💸 ${num(raw)}원 사용 → 남은 금액 ${num(next)}원`
