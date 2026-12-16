@@ -307,8 +307,8 @@ button.pill.accent:hover { background: #1d4ed8; }
 .rank-badge.r2 { background: #f1f5f9; color: #475569; border-color: #cbd5e1; }
 .rank-badge.r3 { background: #ffedd5; color: #c2410c; border-color: #fed7aa; }
 .place-row-info { min-width: 0; flex: 1; }
-.place-row-title { display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700; }
-.place-row-title span.nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.place-row-title { font-size: 14px; font-weight: 700; color: var(--ink); line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.place-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; }
 .place-meta { font-size: 12px; color: var(--ink2); margin-top: 2px; }
 .place-memo { font-size: 12px; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
 
@@ -872,14 +872,15 @@ function renderMain() {
     const distTxt = x.dist != null ? (x.dist >= 1000 ? `${num(x.dist / 1000, 1)} km` : `${num(x.dist)} m`) : '';
     const cmts = (commentsMap[x.id] || []).length;
     const metaParts = [`${Math.round(x.score * 100)}점`, distTxt, cmts ? `댓글 ${cmts}` : ''].filter(Boolean).join(' · ');
-    const titleRow = el('div', { className: 'place-row-title' }, el('span', { className: 'nm', textContent: x.name }), ...badgeNodes(st, x));
+    const badges = badgeNodes(st, x);
     if (st.role === 'lab' && x.balance != null) {
-      titleRow.append(el('span', { className: 'bal-pill num', textContent: `${num(x.balance)}원` }));
+      badges.push(el('span', { className: 'bal-pill num', textContent: `₩${num(x.balance)}` }));
     }
     const info = el('div', { className: 'place-row-info' },
-      titleRow,
-      el('div', { className: 'place-meta num', textContent: metaParts })
+      el('div', { className: 'place-row-title', textContent: x.name, title: x.name })
     );
+    if (badges.length) info.append(el('div', { className: 'place-badges' }, ...badges));
+    info.append(el('div', { className: 'place-meta num', textContent: metaParts }));
     if (st.total > 0) {
       const pct = Math.round(st.ratio * 100);
       const barCls = pct >= 70 ? '' : pct >= 40 ? ' mid' : ' low';
