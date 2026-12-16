@@ -565,8 +565,7 @@ function voteStats(p) {
   const likes = p.likes || 0, dislikes = p.dislikes || 0, total = likes + dislikes;
   const ratio = total > 0 ? likes / total : null;
   const role = ROLE_CATS.has(p.category) ? p.category : 'none';
-  let grade = GRADE_CATS.has(p.category) ? p.category : null;
-  if (total >= 2) grade = ratio >= 0.7 ? 'fav' : ratio >= 0.4 ? 'ok' : 'ban';
+  const grade = total >= 2 ? (ratio >= 0.7 ? 'fav' : ratio >= 0.4 ? 'ok' : 'ban') : null;
   const pinKey = role !== 'none' ? role : (grade || 'ok');
   return { likes, dislikes, total, ratio, role, grade, pinKey };
 }
