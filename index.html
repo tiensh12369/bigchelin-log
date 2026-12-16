@@ -139,6 +139,45 @@ button.pill.accent:hover { background: #1d4ed8; }
   border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
 }
 .nick-btn:hover { border-color: var(--s1); color: var(--s1); }
+.nick-bar {
+  padding: 10px 20px; border-bottom: 1px solid var(--line);
+  background: var(--subtle); display: flex; gap: 6px; align-items: center;
+}
+.nick-bar input {
+  flex: 1; min-width: 0; border: 1px solid var(--line); background: #fff;
+  border-radius: 9px; padding: 6px 10px; font: inherit; font-size: 13px; outline: none;
+}
+.nick-bar input:focus { border-color: var(--s1); }
+
+/* 연구실밥 남은 금액 카드 */
+.bal-card {
+  background: linear-gradient(135deg, rgba(13, 148, 136, 0.10), rgba(13, 148, 136, 0.03));
+  border: 1px solid rgba(13, 148, 136, 0.28); border-radius: 14px;
+  padding: 13px 14px; margin-bottom: 12px;
+}
+.bal-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.bal-label { font-size: 12px; font-weight: 700; color: #0d9488; }
+.bal-meta { font-size: 11.5px; color: var(--ink2); }
+.bal-val { font-size: 24px; font-weight: 800; color: var(--ink); letter-spacing: -0.02em; margin-bottom: 10px; }
+.bal-input {
+  width: 100%; border: 1px solid rgba(13, 148, 136, 0.35); background: #fff; border-radius: 10px;
+  padding: 8px 11px; font: inherit; font-size: 15px; font-weight: 700; color: var(--ink);
+  outline: none; margin-bottom: 7px;
+}
+.bal-input:focus { border-color: #0d9488; box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.14); }
+.bal-btns { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+.bal-btn {
+  border: 1px solid var(--line); background: #fff; color: var(--ink);
+  border-radius: 9px; padding: 7px 6px; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
+}
+.bal-btn.spend { background: #0d9488; color: #fff; border-color: #0d9488; }
+.bal-btn.spend:hover { background: #0f766e; }
+.bal-btn.charge { color: #059669; border-color: rgba(5, 150, 105, 0.3); }
+.bal-btn.charge:hover { background: rgba(5, 150, 105, 0.08); }
+.bal-pill {
+  display: inline-flex; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700;
+  background: rgba(13, 148, 136, 0.14); color: #0f766e; flex-shrink: 0;
+}
 
 .hud-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px 24px; scrollbar-width: thin; }
 
@@ -365,6 +404,10 @@ button.pill.accent:hover { background: #1d4ed8; }
       </div>
       <button type="button" class="nick-btn" id="nickBtn">닉네임 설정</button>
     </div>
+    <div id="nickBar" class="nick-bar" hidden>
+      <input type="text" id="nickInput" maxlength="16" placeholder="닉네임 입력 (비우면 익명)">
+      <button type="button" class="soft-btn" id="nickSave" style="padding:6px 12px">저장</button>
+    </div>
 
     <div class="hud-body">
       <!-- 메인 리스트 뷰 -->
@@ -434,6 +477,19 @@ button.pill.accent:hover { background: #1d4ed8; }
           <span id="detailDist" class="sec-sub num"></span>
         </div>
         <div id="detailGradeRule" class="grade-rule num"></div>
+        <div id="balanceCard" class="bal-card" hidden>
+          <div class="bal-top">
+            <span class="bal-label">🧪 연구실밥 남은 금액</span>
+            <span class="bal-meta num" id="balMeta"></span>
+          </div>
+          <div class="bal-val num" id="balValue">미입력</div>
+          <input type="number" inputmode="numeric" step="1000" min="0" id="balInput" class="bal-input num" placeholder="금액 입력 (원, 예: 18000)">
+          <div class="bal-btns">
+            <button type="button" class="bal-btn spend" id="balSpendBtn">− 사용</button>
+            <button type="button" class="bal-btn charge" id="balChargeBtn">+ 충전</button>
+            <button type="button" class="bal-btn" id="balSetBtn">= 잔액 설정</button>
+          </div>
+        </div>
         <div class="ext-links">
           <a id="linkNaver" class="ext-link" target="_blank" rel="noopener noreferrer">네이버 지도 ↗</a>
           <a id="linkGoogle" class="ext-link" target="_blank" rel="noopener noreferrer">구글 지도 ↗</a>
@@ -537,11 +593,12 @@ const USE_SB = !!(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY);
 const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const localState = (() => {
   try {
-    const s = JSON.parse(localStorage.getItem('bigchelin_local') || '{"dailyVotes":{},"localDeltas":{},"added":[],"comments":{},"nick":""}');
+    const s = JSON.parse(localStorage.getItem('bigchelin_local') || '{"dailyVotes":{},"localDeltas":{},"balances":{},"added":[],"comments":{},"nick":""}');
     if (!s.dailyVotes) s.dailyVotes = {};
     if (!s.localDeltas) s.localDeltas = {};
+    if (!s.balances) s.balances = {};
     return s;
-  } catch { return { dailyVotes: {}, localDeltas: {}, added: [], comments: {}, nick: '' }; }
+  } catch { return { dailyVotes: {}, localDeltas: {}, balances: {}, added: [], comments: {}, nick: '' }; }
 })();
 const todayVoteOf = id => (localState.dailyVotes[todayKey()] || {})[id] || null;
 const saveLocal = () => { try { localStorage.setItem('bigchelin_local', JSON.stringify(localState)); } catch {} };
@@ -558,12 +615,7 @@ function meters(a, b) {
   const r = Math.PI / 180;
   return 6371e3 * Math.hypot((b[0] - a[0]) * r, (b[1] - a[1]) * r * Math.cos((a[0] + b[0]) / 2 * r));
 }
-function ensureNick() {
-  if (localState.nick) return localState.nick;
-  const n = (prompt('연구실에서 사용할 닉네임을 입력해 주세요:') || '').trim();
-  if (n) { localState.nick = n; saveLocal(); updateNickBtn(); }
-  return localState.nick || '익명';
-}
+function currentNick() { return (localState.nick || '').trim() || '익명'; }
 function updateNickBtn() { $('nickBtn').textContent = localState.nick ? `👤 ${localState.nick}` : '닉네임 설정'; }
 
 // Supabase REST 헬퍼 (외부 SDK 없이 순수 fetch 사용)
@@ -617,6 +669,10 @@ async function loadData() {
       if (!byId.has(id)) continue;
       byId.get(id).likes = Math.max(0, (byId.get(id).likes || 0) + (d.likes || 0));
       byId.get(id).dislikes = Math.max(0, (byId.get(id).dislikes || 0) + (d.dislikes || 0));
+    }
+    for (const [id, b] of Object.entries(localState.balances || {})) {
+      if (!byId.has(id)) continue;
+      Object.assign(byId.get(id), b);
     }
     allPlaces = [...byId.values()];
     commentsMap = localState.comments || {};
@@ -681,8 +737,12 @@ function renderMain() {
     const distTxt = x.dist != null ? (x.dist >= 1000 ? `${num(x.dist / 1000, 1)} km` : `${num(x.dist)} m`) : '';
     const cmts = (commentsMap[x.id] || []).length;
     const metaParts = [`${Math.round(x.score * 100)}점`, distTxt, cmts ? `댓글 ${cmts}` : ''].filter(Boolean).join(' · ');
+    const titleRow = el('div', { className: 'place-row-title' }, el('span', { className: 'nm', textContent: x.name }), el('span', { className: 'tag-pill ' + ti.cls, textContent: ti.label }));
+    if (x.category === 'lab' && x.balance != null) {
+      titleRow.append(el('span', { className: 'bal-pill num', textContent: `${num(x.balance)}원` }));
+    }
     const info = el('div', { className: 'place-row-info' },
-      el('div', { className: 'place-row-title' }, el('span', { className: 'nm', textContent: x.name }), el('span', { className: 'tag-pill ' + ti.cls, textContent: ti.label })),
+      titleRow,
       el('div', { className: 'place-meta num', textContent: metaParts })
     );
     if (st.total > 0) {
@@ -792,6 +852,15 @@ function renderDetail() {
   $('detailGradeRule').textContent = st.total > 0
     ? `긍정 ${Math.round(st.ratio * 100)}% (👍 ${st.likes} · 👎 ${st.dislikes}) · 2표 이상 시 70%↑ 맛집 / 40~69% 보통 / 40%↓ 비추`
     : '아직 투표 없음 · 2표 이상 모이면 비율로 자동 분류 (70%↑ 맛집 / 40~69% 보통 / 40%↓ 비추)';
+  const isLab = p.category === 'lab';
+  $('balanceCard').hidden = !isLab;
+  if (isLab) {
+    $('balValue').textContent = p.balance != null ? `${num(p.balance)}원` : '잔액 미입력';
+    $('balMeta').textContent = p.balance_updated_at
+      ? `${String(p.balance_updated_at).slice(5, 10)} · ${p.balance_updated_by || '익명'}`
+      : '아래에서 잔액을 입력해 주세요';
+    $('balInput').value = '';
+  }
   $('linkNaver').href = `https://map.naver.com/p/search/${encodeURIComponent(p.name)}`;
   $('linkGoogle').href = `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
   $('detailMemo').hidden = !p.memo; $('detailMemo').textContent = p.memo || '';
@@ -809,9 +878,44 @@ function closeSubView() {
   renderMain(); paint();
 }
 
+async function updateBalance(mode) {
+  const p = allPlaces.find(x => x.id === detailId); if (!p) return;
+  const raw = parseInt($('balInput').value, 10);
+  if (!Number.isFinite(raw) || raw < 0) { toast('금액을 숫자로 입력해 주세요.'); $('balInput').focus(); return; }
+  const prev = p.balance || 0;
+  const next = mode === 'spend' ? Math.max(0, prev - raw) : mode === 'charge' ? prev + raw : raw;
+  const who = currentNick(), nowIso = new Date().toISOString();
+  p.balance = next; p.balance_updated_at = nowIso; p.balance_updated_by = who;
+  if (!USE_SB) {
+    localState.balances[p.id] = { balance: next, balance_updated_at: nowIso, balance_updated_by: who };
+    saveLocal();
+  } else {
+    try {
+      await sbFetch(`places?id=eq.${encodeURIComponent(p.id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ balance: next, balance_updated_at: nowIso, balance_updated_by: who })
+      });
+    } catch { toast('DB 잔액 저장 실패 (SQL 컬럼 추가 확인 필요)'); }
+  }
+  const logBody = mode === 'spend'
+    ? `💸 ${num(raw)}원 사용 → 남은 금액 ${num(next)}원`
+    : mode === 'charge'
+      ? `💰 ${num(raw)}원 충전 → 남은 금액 ${num(next)}원`
+      : `🧾 남은 금액 ${num(next)}원으로 설정`;
+  const cItem = { place_id: p.id, author: who, body: logBody, created_at: nowIso };
+  (commentsMap[p.id] ||= []).unshift(cItem);
+  if (USE_SB) {
+    try { await sbFetch('comments', { method: 'POST', body: JSON.stringify({ place_id: p.id, author: who, body: logBody }) }); } catch {}
+  } else {
+    localState.comments = commentsMap; saveLocal();
+  }
+  renderDetail(); paint();
+  toast(`남은 금액: ${num(next)}원`);
+}
+
 async function submitComment() {
   const body = $('cmtInput').value.trim(); if (!body || !detailId) return;
-  const author = ensureNick();
+  const author = currentNick();
   const item = { place_id: detailId, author, body, created_at: new Date().toISOString() };
   (commentsMap[detailId] ||= []).unshift(item);
   $('cmtInput').value = '';
@@ -828,7 +932,7 @@ async function submitNewPlace() {
   const name = $('newName').value.trim();
   if (!name) { toast('식당 이름을 입력해 주세요.'); return; }
   if (!pendingCoord) { toast('가게를 검색해 선택하거나 지도에서 위치를 찍어주세요.'); return; }
-  const author = ensureNick();
+  const author = currentNick();
   const item = {
     id: 'p_' + Date.now().toString(36),
     name, category: $('newCat').value,
@@ -852,7 +956,7 @@ async function submitNewPlace() {
 const mx = lng => (lng + 180) / 360, my = lat => { const s = Math.sin(lat * Math.PI / 180); return .5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); };
 const invLng = x => x * 360 - 180, invLat = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180 / Math.PI;
 const imgs = new Map();
-let view, queued, flyAnim;
+let view, queued, flyAnim, pinHits = [];
 
 function mapOffsetX() { return innerWidth > 760 && !$('app').hidden && !$('app').classList.contains('collapsed') ? 200 : 0; }
 function fit() {
@@ -892,6 +996,7 @@ function paintNow() {
   }
   g.font = '600 12.5px "Pretendard","Noto Sans KR","Segoe UI",sans-serif'; g.textBaseline = 'middle';
   const taken = [];
+  pinHits = [];
   if (lab) {
     const lx = X(mx(lab.lng)), ly = Y(my(lab.lat));
     g.beginPath(); g.arc(lx, ly, 15, 0, 7); g.fillStyle = 'rgba(37, 99, 235, 0.16)'; g.fill();
@@ -912,13 +1017,16 @@ function paintNow() {
     if (isSel) { g.beginPath(); g.arc(x, y, 14, 0, 7); g.fillStyle = 'rgba(37, 99, 235, 0.2)'; g.fill(); }
     g.beginPath(); g.arc(x, y, isSel ? 7 : 5.5, 0, 7); g.fillStyle = ti.color; g.fill();
     g.lineWidth = 2.5; g.strokeStyle = '#fff'; g.stroke();
-    const tw = g.measureText(p.name).width, bx = x + 10, by = y - 11, bw = tw + 14, bh = 22, box = [bx, by, bx + bw, by + bh];
-    if (!isSel && taken.some(t => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) continue;
+    const labelText = p.category === 'lab' && p.balance != null ? `${p.name} · ${num(p.balance)}원` : p.name;
+    const tw = g.measureText(labelText).width, bx = x + 10, by = y - 11, bw = tw + 14, bh = 22, box = [bx, by, bx + bw, by + bh];
+    pinHits.push({ id: p.id, x, y, box });
+    if (!isSel && !(p.category === 'lab' && p.balance != null) && taken.some(t => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) continue;
     taken.push(box);
-    g.fillStyle = 'rgba(255,255,255,0.95)'; g.beginPath();
+    g.fillStyle = p.category === 'lab' && p.balance != null ? 'rgba(240, 253, 250, 0.96)' : 'rgba(255,255,255,0.95)';
+    g.beginPath();
     if (g.roundRect) g.roundRect(bx, by, bw, bh, 7); else g.rect(bx, by, bw, bh);
-    g.fill(); g.lineWidth = 1; g.strokeStyle = isSel ? '#2563eb' : ti.color; g.stroke();
-    g.fillStyle = '#0f172a'; g.fillText(p.name, bx + 7, y + .5);
+    g.fill(); g.lineWidth = 1.2; g.strokeStyle = isSel ? '#2563eb' : ti.color; g.stroke();
+    g.fillStyle = '#0f172a'; g.fillText(labelText, bx + 7, y + .5);
   }
 }
 
@@ -951,15 +1059,26 @@ $('map').onpointerup = $('map').onpointercancel = e => {
   if (!drag || e.pointerId !== drag.id) return;
   const wasClick = !drag.moved && e.type === 'pointerup';
   drag = null; $('map').style.cursor = pinMode ? 'crosshair' : 'grab';
-  if (wasClick && pinMode && view) {
-    const c = $('map'), rect = c.getBoundingClientRect();
-    const cx = c.clientWidth / 2 + mapOffsetX(), cy = c.clientHeight / 2, S = 256 * 2 ** view.z;
-    const lat = invLat(view.y + (e.clientY - rect.top - cy) / S), lng = invLng(view.x + (e.clientX - rect.left - cx) / S);
-    pendingCoord = [lat, lng];
-    setPinMode(false);
-    $('mainView').hidden = true; $('detailView').hidden = true; $('addView').hidden = false;
-    $('newCoordText').textContent = `선택 위치: ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-    $('newName').focus();
+  if (wasClick && view) {
+    const c = $('map'), rect = c.getBoundingClientRect(), px = e.clientX - rect.left, py = e.clientY - rect.top;
+    if (pinMode) {
+      const cx = c.clientWidth / 2 + mapOffsetX(), cy = c.clientHeight / 2, S = 256 * 2 ** view.z;
+      const lat = invLat(view.y + (py - cy) / S), lng = invLng(view.x + (px - cx) / S);
+      pendingCoord = [lat, lng];
+      setPinMode(false);
+      $('mainView').hidden = true; $('detailView').hidden = true; $('addView').hidden = false;
+      $('newCoordText').textContent = `선택 위치: ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+      $('newName').focus();
+    } else {
+      const hit = pinHits.slice().reverse().find(h =>
+        Math.hypot(h.x - px, h.y - py) <= 14 ||
+        (px >= h.box[0] && px <= h.box[2] && py >= h.box[1] && py <= h.box[3])
+      );
+      if (hit) {
+        if ($('app').classList.contains('collapsed')) { $('app').classList.remove('collapsed'); $('toggleHud').textContent = '‹'; }
+        openDetail(hit.id);
+      }
+    }
   }
 };
 
@@ -1042,9 +1161,20 @@ $('kakaoSearchBtn').onclick = runKakaoPlaceSearch;
 $('kakaoSearchInput').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); runKakaoPlaceSearch(); } };
 $('cancelPinBtn').onclick = () => setPinMode(false);
 $('nickBtn').onclick = () => {
-  const n = (prompt('닉네임 입력:', localState.nick || '') || '').trim();
-  if (n) { localState.nick = n; saveLocal(); updateNickBtn(); }
+  $('nickBar').hidden = !$('nickBar').hidden;
+  if (!$('nickBar').hidden) { $('nickInput').value = localState.nick || ''; $('nickInput').focus(); }
 };
+function saveNickBar() {
+  localState.nick = $('nickInput').value.trim();
+  saveLocal(); updateNickBtn();
+  $('nickBar').hidden = true;
+  toast(localState.nick ? `닉네임 "${localState.nick}" 저장됨` : '익명으로 설정되었습니다.');
+}
+$('nickSave').onclick = saveNickBar;
+$('nickInput').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); saveNickBar(); } };
+$('balSpendBtn').onclick = () => updateBalance('spend');
+$('balChargeBtn').onclick = () => updateBalance('charge');
+$('balSetBtn').onclick = () => updateBalance('set');
 $('jmcPool').onchange = $('jmcRadius').onchange = renderMain;
 $('jmcGo').onclick = runJmc;
 $('searchInput').oninput = renderMain;

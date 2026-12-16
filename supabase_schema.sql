@@ -10,6 +10,9 @@ create table if not exists public.places (
   memo text default '',
   likes integer not null default 0,
   dislikes integer not null default 0,
+  balance integer,
+  balance_updated_at timestamptz,
+  balance_updated_by text,
   author text default '익명',
   created_at timestamptz not null default now()
 );
