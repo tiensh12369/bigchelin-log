@@ -420,13 +420,11 @@ button.pill.accent:hover { background: #1d4ed8; }
           <div class="filter-grid">
             <div class="field"><label for="jmcPool">추천 대상</label>
               <select id="jmcPool">
-                <option value="lunch_wish">🍽️ 점메추 (맛집·보통+가볼곳)</option>
-                <option value="lunch">🍽️ 점메추 (맛집·보통만)</option>
+                <option value="lunch">🍽️ 점메추 (점심 식당)</option>
                 <option value="fav">❤️ 맛집만</option>
                 <option value="lab">🧪 저메추 (연구실밥)</option>
                 <option value="party">🍻 회식장소</option>
                 <option value="cafe">☕ 카페</option>
-                <option value="wish">📌 가볼곳</option>
               </select>
             </div>
             <div class="field"><label for="jmcRadius">제5공학관 반경</label>
@@ -449,13 +447,12 @@ button.pill.accent:hover { background: #1d4ed8; }
           </div>
           <input type="text" id="searchInput" class="search-input" placeholder="식당 이름 또는 메모 검색">
           <div class="chip-bar" id="catChips">
-            <button type="button" class="filter-chip" data-cat="lunch" aria-pressed="true">🍽️ 점심 (맛집·보통)</button>
+            <button type="button" class="filter-chip" data-cat="lunch" aria-pressed="true">🍽️ 점심</button>
             <button type="button" class="filter-chip" data-cat="fav" aria-pressed="false">❤️ 맛집</button>
             <button type="button" class="filter-chip" data-cat="ok" aria-pressed="false">🙂 보통</button>
             <button type="button" class="filter-chip" data-cat="lab" aria-pressed="false">🧪 연구실밥</button>
             <button type="button" class="filter-chip" data-cat="party" aria-pressed="false">🍻 회식</button>
             <button type="button" class="filter-chip" data-cat="cafe" aria-pressed="false">☕ 카페</button>
-            <button type="button" class="filter-chip" data-cat="wish" aria-pressed="false">📌 가볼곳</button>
             <button type="button" class="filter-chip" data-cat="ban" aria-pressed="false">🚫 비추</button>
           </div>
           <div class="place-list" id="placeList"></div>
@@ -472,8 +469,8 @@ button.pill.accent:hover { background: #1d4ed8; }
             <button type="button" class="like-chip num" id="detailDislikeBtn">👎 0</button>
           </div>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-          <span id="detailTag" class="tag-pill"></span>
+        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px">
+          <span id="detailBadges" style="display:inline-flex;gap:5px;flex-wrap:wrap"></span>
           <span id="detailDist" class="sec-sub num"></span>
         </div>
         <div id="detailGradeRule" class="grade-rule num"></div>
@@ -523,13 +520,9 @@ button.pill.accent:hover { background: #1d4ed8; }
           <hr style="border:0;border-top:1px solid var(--line);margin:2px 0">
           <input type="text" id="newName" placeholder="식당 이름 (필수)">
           <select id="newCat">
-            <option value="fav">❤️ 맛집</option>
-            <option value="ok">🙂 보통</option>
-            <option value="lab">🧪 연구실밥 (저녁)</option>
+            <option value="none">없음 (일반 식당)</option>
+            <option value="lab">🧪 연구실밥</option>
             <option value="party">🍻 회식</option>
-            <option value="cafe">☕ 카페</option>
-            <option value="wish">📌 가볼곳</option>
-            <option value="ban">🚫 비추</option>
           </select>
           <textarea id="newMemo" placeholder="추천 메뉴, 웨이팅, 가격대 등 한줄평"></textarea>
           <div class="sec-sub num" id="newCoordText">위치를 검색하거나 지도에서 찍어주세요.</div>
@@ -562,20 +555,26 @@ const TAG_INFO = {
   lab: { label: '🧪 연구실밥', cls: 'tag-lab', color: '#0d9488' },
   party: { label: '🍻 회식', cls: 'tag-party', color: '#db2777' },
   cafe: { label: '☕ 카페', cls: 'tag-cafe', color: '#92400e' },
-  wish: { label: '📌 가볼곳', cls: 'tag-wish', color: '#7c3aed' },
   ban: { label: '🚫 비추', cls: 'tag-ban', color: '#64748b' }
 };
-// 좋아요/싫어요 비율 기반 자동 등급 (일반 평가 대상 fav/ok/ban, 총 2표 이상일 때 자동 반영)
-// 70% 이상: 맛집 / 40~69%: 보통 / 40% 미만: 비추
-const RATED_CATS = new Set(['fav', 'ok', 'ban']);
+// 용도(role: lab/party/cafe/none)와 투표 자동 등급(grade: fav/ok/ban)을 분리해 동시 표시 지원
+// 총 2표 이상 시: 70%↑ 맛집 / 40~69% 보통 / 40%↓ 비추
+const ROLE_CATS = new Set(['lab', 'party', 'cafe']);
+const GRADE_CATS = new Set(['fav', 'ok', 'ban']);
 function voteStats(p) {
   const likes = p.likes || 0, dislikes = p.dislikes || 0, total = likes + dislikes;
   const ratio = total > 0 ? likes / total : null;
-  let effectiveCat = p.category || 'ok';
-  if (RATED_CATS.has(effectiveCat) && total >= 2) {
-    effectiveCat = ratio >= 0.7 ? 'fav' : ratio >= 0.4 ? 'ok' : 'ban';
-  }
-  return { likes, dislikes, total, ratio, effectiveCat };
+  const role = ROLE_CATS.has(p.category) ? p.category : 'none';
+  let grade = GRADE_CATS.has(p.category) ? p.category : null;
+  if (total >= 2) grade = ratio >= 0.7 ? 'fav' : ratio >= 0.4 ? 'ok' : 'ban';
+  const pinKey = role !== 'none' ? role : (grade || 'ok');
+  return { likes, dislikes, total, ratio, role, grade, pinKey };
+}
+function badgeNodes(st) {
+  const out = [];
+  if (st.role !== 'none' && TAG_INFO[st.role]) out.push(el('span', { className: 'tag-pill ' + TAG_INFO[st.role].cls, textContent: TAG_INFO[st.role].label }));
+  if (st.grade && TAG_INFO[st.grade]) out.push(el('span', { className: 'tag-pill ' + TAG_INFO[st.grade].cls, textContent: TAG_INFO[st.grade].label }));
+  return out;
 }
 
 // 입장 비밀번호 확인 (3230의 SHA-256 해시)
@@ -699,17 +698,14 @@ function rankPlaces(list) {
 function poolFilter(list) {
   const pool = $('jmcPool').value, rad = $('jmcRadius').value, radiusM = rad === 'all' ? Infinity : +rad;
   const origin = lab ? [lab.lat, lab.lng] : null;
-  const LUNCH = new Set(['fav', 'ok']);
   return list.filter(x => {
-    const cat = voteStats(x).effectiveCat;
-    if (cat === 'ban') return false;
-    if (pool === 'lunch_wish' && !LUNCH.has(cat) && cat !== 'wish') return false;
-    if (pool === 'lunch' && !LUNCH.has(cat)) return false;
-    if (pool === 'fav' && cat !== 'fav') return false;
-    if (pool === 'lab' && cat !== 'lab') return false;
-    if (pool === 'party' && cat !== 'party') return false;
-    if (pool === 'cafe' && cat !== 'cafe') return false;
-    if (pool === 'wish' && cat !== 'wish') return false;
+    const st = voteStats(x);
+    if (st.grade === 'ban') return false;
+    if (pool === 'lunch' && st.role !== 'none') return false;
+    if (pool === 'fav' && st.grade !== 'fav') return false;
+    if (pool === 'lab' && st.role !== 'lab') return false;
+    if (pool === 'party' && st.role !== 'party') return false;
+    if (pool === 'cafe' && st.role !== 'cafe') return false;
     if (origin && Number.isFinite(radiusM) && meters(origin, [x.lat, x.lng]) > radiusM) return false;
     return true;
   });
@@ -718,11 +714,11 @@ function poolFilter(list) {
 function renderMain() {
   $('jmcPoolInfo').textContent = `후보 ${poolFilter(allPlaces).length}곳`;
   const q = ($('searchInput').value || '').trim().toLowerCase();
-  const LUNCH = new Set(['fav', 'ok']);
   const filtered = allPlaces.filter(x => {
-    const cat = voteStats(x).effectiveCat;
-    if (activeCat === 'lunch' && !LUNCH.has(cat)) return false;
-    else if (activeCat !== 'lunch' && cat !== activeCat) return false;
+    const st = voteStats(x);
+    if (activeCat === 'lunch' && (st.role !== 'none' || st.grade === 'ban')) return false;
+    else if (GRADE_CATS.has(activeCat) && st.grade !== activeCat) return false;
+    else if (ROLE_CATS.has(activeCat) && st.role !== activeCat) return false;
     if (q && !x.name.toLowerCase().includes(q) && !(x.memo || '').toLowerCase().includes(q)) return false;
     return true;
   });
@@ -732,13 +728,12 @@ function renderMain() {
     return;
   }
   $('placeList').replaceChildren(...sorted.map((x, idx) => {
-    const st = x.st, ti = TAG_INFO[st.effectiveCat] || TAG_INFO.ok;
-    const myVote = todayVoteOf(x.id);
+    const st = x.st, myVote = todayVoteOf(x.id);
     const distTxt = x.dist != null ? (x.dist >= 1000 ? `${num(x.dist / 1000, 1)} km` : `${num(x.dist)} m`) : '';
     const cmts = (commentsMap[x.id] || []).length;
     const metaParts = [`${Math.round(x.score * 100)}점`, distTxt, cmts ? `댓글 ${cmts}` : ''].filter(Boolean).join(' · ');
-    const titleRow = el('div', { className: 'place-row-title' }, el('span', { className: 'nm', textContent: x.name }), el('span', { className: 'tag-pill ' + ti.cls, textContent: ti.label }));
-    if (x.category === 'lab' && x.balance != null) {
+    const titleRow = el('div', { className: 'place-row-title' }, el('span', { className: 'nm', textContent: x.name }), ...badgeNodes(st));
+    if (st.role === 'lab' && x.balance != null) {
       titleRow.append(el('span', { className: 'bal-pill num', textContent: `${num(x.balance)}원` }));
     }
     const info = el('div', { className: 'place-row-info' },
@@ -815,12 +810,12 @@ function runJmc() {
   const bag = poolFilter(allPlaces), box = $('jmcResult');
   box.hidden = false;
   if (!bag.length) { box.replaceChildren(el('div', { className: 'sec-sub', textContent: '조건에 맞는 식당이 없습니다. 반경을 넓혀보세요.' })); return; }
-  const p = bag[Math.floor(Math.random() * bag.length)], ti = TAG_INFO[p.category] || TAG_INFO.ok;
+  const p = bag[Math.floor(Math.random() * bag.length)], st = voteStats(p);
   const dist = lab ? Math.round(meters([lab.lat, lab.lng], [p.lat, p.lng])) : null;
   const distTxt = dist != null ? (dist >= 1000 ? `${num(dist / 1000, 1)} km` : `${num(dist)} m`) : '';
   const nodes = [
-    el('div', { className: 'place-row-title', style: 'font-size:16px' }, el('span', { className: 'nm', textContent: p.name }), el('span', { className: 'tag-pill ' + ti.cls, textContent: ti.label })),
-    el('div', { className: 'place-meta num', textContent: [distTxt, `👍 ${p.likes || 0}`].filter(Boolean).join(' · ') })
+    el('div', { className: 'place-row-title', style: 'font-size:16px' }, el('span', { className: 'nm', textContent: p.name }), ...badgeNodes(st)),
+    el('div', { className: 'place-meta num', textContent: [distTxt, `👍 ${st.likes} · 👎 ${st.dislikes}`].filter(Boolean).join(' · ') })
   ];
   if (p.memo) nodes.push(el('div', { style: 'margin-top:6px;font-size:13px', textContent: p.memo }));
   nodes.push(el('div', { className: 'jmc-actions' },
@@ -840,13 +835,13 @@ function openDetail(id) {
 }
 function renderDetail() {
   const p = allPlaces.find(x => x.id === detailId); if (!p) return closeSubView();
-  const st = voteStats(p), ti = TAG_INFO[st.effectiveCat] || TAG_INFO.ok, myVote = todayVoteOf(p.id);
+  const st = voteStats(p), myVote = todayVoteOf(p.id);
   $('detailName').textContent = p.name;
   $('detailLikeBtn').textContent = `👍 ${st.likes}`;
   $('detailLikeBtn').className = 'like-chip num' + (myVote === 'like' ? ' on-like' : '');
   $('detailDislikeBtn').textContent = `👎 ${st.dislikes}`;
   $('detailDislikeBtn').className = 'like-chip num' + (myVote === 'dislike' ? ' on-dislike' : '');
-  $('detailTag').textContent = ti.label; $('detailTag').className = 'tag-pill ' + ti.cls;
+  $('detailBadges').replaceChildren(...badgeNodes(st));
   const dist = lab ? Math.round(meters([lab.lat, lab.lng], [p.lat, p.lng])) : null;
   $('detailDist').textContent = dist != null ? `제5공학관에서 ${dist >= 1000 ? num(dist / 1000, 1) + ' km' : num(dist) + ' m'}` : '';
   $('detailGradeRule').textContent = st.total > 0
@@ -915,7 +910,14 @@ async function updateBalance(mode) {
 
 async function submitComment() {
   const body = $('cmtInput').value.trim(); if (!body || !detailId) return;
-  const author = currentNick();
+  const nick = (localState.nick || '').trim();
+  if (!nick) {
+    toast('닉네임을 먼저 설정하세요!');
+    $('nickBar').hidden = false;
+    $('nickInput').focus();
+    return;
+  }
+  const author = nick;
   const item = { place_id: detailId, author, body, created_at: new Date().toISOString() };
   (commentsMap[detailId] ||= []).unshift(item);
   $('cmtInput').value = '';
@@ -1013,7 +1015,7 @@ function paintNow() {
   for (const p of allPlaces) {
     const x = X(mx(p.lng)), y = Y(my(p.lat));
     if (x < -20 || y < -20 || x > w + 20 || y > h + 20) continue;
-    const isSel = selectedId === p.id, ti = TAG_INFO[voteStats(p).effectiveCat] || TAG_INFO.ok;
+    const st = voteStats(p), isSel = selectedId === p.id, ti = TAG_INFO[st.pinKey] || TAG_INFO.ok;
     if (isSel) { g.beginPath(); g.arc(x, y, 14, 0, 7); g.fillStyle = 'rgba(37, 99, 235, 0.2)'; g.fill(); }
     g.beginPath(); g.arc(x, y, isSel ? 7 : 5.5, 0, 7); g.fillStyle = ti.color; g.fill();
     g.lineWidth = 2.5; g.strokeStyle = '#fff'; g.stroke();
@@ -1120,7 +1122,6 @@ async function runKakaoPlaceSearch() {
           pendingCoord = [lat, lng];
           $('newName').value = d.place_name;
           if (!$('newMemo').value.trim()) $('newMemo').value = cat ? `${cat} · ${addr}` : addr;
-          if (d.category_group_code === 'CE7') $('newCat').value = 'cafe';
           $('newCoordText').textContent = `선택 완료: ${d.place_name} (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
           box.hidden = true;
           flyTo(mx(lng), my(lat), 16.5);
