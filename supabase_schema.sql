@@ -9,6 +9,7 @@ create table if not exists public.places (
   lng double precision not null,
   memo text default '',
   likes integer not null default 0,
+  dislikes integer not null default 0,
   author text default '익명',
   created_at timestamptz not null default now()
 );

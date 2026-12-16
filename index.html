@@ -223,13 +223,25 @@ button.pill.accent:hover { background: #1d4ed8; }
 .tag-wish { background: rgba(124, 58, 237, 0.11); color: #7c3aed; }
 .tag-ban { background: rgba(100, 116, 139, 0.14); color: #475569; }
 
+.vote-bar { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .like-chip {
   border: 1px solid var(--line); background: var(--subtle); color: var(--ink);
-  border-radius: 999px; padding: 5px 10px; font: inherit; font-size: 12px; font-weight: 700;
-  cursor: pointer; display: inline-flex; align-items: center; gap: 4px; transition: .15s;
+  border-radius: 999px; padding: 4px 8px; font: inherit; font-size: 12px; font-weight: 700;
+  cursor: pointer; display: inline-flex; align-items: center; gap: 3px; transition: .15s;
 }
-.like-chip.on { background: rgba(225, 29, 72, 0.11); color: #e11d48; border-color: rgba(225, 29, 72, 0.35); }
-.like-chip:hover { border-color: #e11d48; }
+.like-chip.on-like { background: rgba(225, 29, 72, 0.12); color: #e11d48; border-color: rgba(225, 29, 72, 0.35); }
+.like-chip.on-dislike { background: rgba(71, 85, 105, 0.16); color: #334155; border-color: rgba(71, 85, 105, 0.4); }
+.like-chip:hover { border-color: var(--line-strong); }
+.ratio-wrap { margin-top: 4px; display: flex; align-items: center; gap: 6px; }
+.ratio-track { flex: 1; max-width: 96px; height: 5px; border-radius: 99px; background: rgba(100, 116, 139, 0.22); overflow: hidden; }
+.ratio-fill { height: 100%; border-radius: 99px; background: #059669; }
+.ratio-fill.mid { background: #d97706; }
+.ratio-fill.low { background: #dc2626; }
+.ratio-txt { font-size: 11px; font-weight: 600; color: var(--ink2); }
+.grade-rule {
+  font-size: 11.5px; color: var(--ink2); background: var(--subtle);
+  border-radius: 9px; padding: 7px 10px; margin-bottom: 12px;
+}
 
 /* 상세 뷰 & 추가 폼 */
 .back-btn {
@@ -353,8 +365,8 @@ button.pill.accent:hover { background: #1d4ed8; }
           <div class="filter-grid">
             <div class="field"><label for="jmcPool">추천 대상</label>
               <select id="jmcPool">
-                <option value="lunch_wish">🍽️ 점메추 (맛집·평범+가볼곳)</option>
-                <option value="lunch">🍽️ 점메추 (맛집·평범만)</option>
+                <option value="lunch_wish">🍽️ 점메추 (맛집·보통+가볼곳)</option>
+                <option value="lunch">🍽️ 점메추 (맛집·보통만)</option>
                 <option value="fav">❤️ 맛집만</option>
                 <option value="lab">🧪 저메추 (연구실밥)</option>
                 <option value="party">🍻 회식장소</option>
@@ -378,13 +390,13 @@ button.pill.accent:hover { background: #1d4ed8; }
         <div class="sec">
           <div class="sec-head">
             <h3 class="sec-title">빅슐랭 랭킹</h3>
-            <span class="sec-sub">추천수 · 거리 종합</span>
+            <span class="sec-sub">호감도 · 거리 종합</span>
           </div>
           <input type="text" id="searchInput" class="search-input" placeholder="식당 이름 또는 메모 검색">
           <div class="chip-bar" id="catChips">
-            <button type="button" class="filter-chip" data-cat="lunch" aria-pressed="true">🍽️ 점심 (맛집·평범)</button>
+            <button type="button" class="filter-chip" data-cat="lunch" aria-pressed="true">🍽️ 점심 (맛집·보통)</button>
             <button type="button" class="filter-chip" data-cat="fav" aria-pressed="false">❤️ 맛집</button>
-            <button type="button" class="filter-chip" data-cat="ok" aria-pressed="false">🙂 평범</button>
+            <button type="button" class="filter-chip" data-cat="ok" aria-pressed="false">🙂 보통</button>
             <button type="button" class="filter-chip" data-cat="lab" aria-pressed="false">🧪 연구실밥</button>
             <button type="button" class="filter-chip" data-cat="party" aria-pressed="false">🍻 회식</button>
             <button type="button" class="filter-chip" data-cat="cafe" aria-pressed="false">☕ 카페</button>
@@ -400,12 +412,16 @@ button.pill.accent:hover { background: #1d4ed8; }
         <button type="button" class="back-btn" id="detailBack">← 랭킹으로</button>
         <div class="detail-head">
           <h2 class="detail-title" id="detailName"></h2>
-          <button type="button" class="like-chip num" id="detailLikeBtn">👍 0</button>
+          <div class="vote-bar">
+            <button type="button" class="like-chip num" id="detailLikeBtn">👍 0</button>
+            <button type="button" class="like-chip num" id="detailDislikeBtn">👎 0</button>
+          </div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
           <span id="detailTag" class="tag-pill"></span>
           <span id="detailDist" class="sec-sub num"></span>
         </div>
+        <div id="detailGradeRule" class="grade-rule num"></div>
         <div class="ext-links">
           <a id="linkNaver" class="ext-link" target="_blank" rel="noopener noreferrer">네이버 지도 ↗</a>
           <a id="linkGoogle" class="ext-link" target="_blank" rel="noopener noreferrer">구글 지도 ↗</a>
@@ -433,7 +449,7 @@ button.pill.accent:hover { background: #1d4ed8; }
           <input type="text" id="newName" placeholder="식당 이름 (필수)">
           <select id="newCat">
             <option value="fav">❤️ 맛집</option>
-            <option value="ok">🙂 평범</option>
+            <option value="ok">🙂 보통</option>
             <option value="lab">🧪 연구실밥 (저녁)</option>
             <option value="party">🍻 회식</option>
             <option value="cafe">☕ 카페</option>
@@ -467,13 +483,25 @@ const $ = id => document.getElementById(id);
 const num = (x, d = 0) => x.toLocaleString('ko', { maximumFractionDigits: d });
 const TAG_INFO = {
   fav: { label: '❤️ 맛집', cls: 'tag-fav', color: '#e11d48' },
-  ok: { label: '🙂 평범', cls: 'tag-ok', color: '#d97706' },
+  ok: { label: '🙂 보통', cls: 'tag-ok', color: '#d97706' },
   lab: { label: '🧪 연구실밥', cls: 'tag-lab', color: '#0d9488' },
   party: { label: '🍻 회식', cls: 'tag-party', color: '#db2777' },
   cafe: { label: '☕ 카페', cls: 'tag-cafe', color: '#92400e' },
   wish: { label: '📌 가볼곳', cls: 'tag-wish', color: '#7c3aed' },
   ban: { label: '🚫 비추', cls: 'tag-ban', color: '#64748b' }
 };
+// 좋아요/싫어요 비율 기반 자동 등급 (일반 평가 대상 fav/ok/ban, 총 2표 이상일 때 자동 반영)
+// 70% 이상: 맛집 / 40~69%: 보통 / 40% 미만: 비추
+const RATED_CATS = new Set(['fav', 'ok', 'ban']);
+function voteStats(p) {
+  const likes = p.likes || 0, dislikes = p.dislikes || 0, total = likes + dislikes;
+  const ratio = total > 0 ? likes / total : null;
+  let effectiveCat = p.category || 'ok';
+  if (RATED_CATS.has(effectiveCat) && total >= 2) {
+    effectiveCat = ratio >= 0.7 ? 'fav' : ratio >= 0.4 ? 'ok' : 'ban';
+  }
+  return { likes, dislikes, total, ratio, effectiveCat };
+}
 
 // 입장 비밀번호 확인 (3230의 SHA-256 해시)
 const PIN_HASH = '183d58f7c3e44c77886cc404b8028e9e57c25e35ebfc189f38f2300733b3a434';
@@ -488,8 +516,11 @@ async function sha256(str) {
 const cfg = window.BIGCHELIN_CONFIG || {};
 const USE_SB = !!(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY);
 const localState = (() => {
-  try { return JSON.parse(localStorage.getItem('bigchelin_local') || '{"liked":[],"added":[],"comments":{},"nick":""}'); }
-  catch { return { liked: [], added: [], comments: {}, nick: '' }; }
+  try {
+    const s = JSON.parse(localStorage.getItem('bigchelin_local') || '{"votes":{},"added":[],"comments":{},"nick":""}');
+    if (!s.votes) { s.votes = {}; for (const id of (s.liked || [])) s.votes[id] = 'like'; }
+    return s;
+  } catch { return { votes: {}, added: [], comments: {}, nick: '' }; }
 })();
 const saveLocal = () => { try { localStorage.setItem('bigchelin_local', JSON.stringify(localState)); } catch {} };
 
@@ -558,9 +589,13 @@ async function loadData() {
     $('syncDot').className = 'mode-dot local';
     $('syncLabel').textContent = '로컬 미리보기';
     const byId = new Map();
-    for (const p of (seed.places || [])) byId.set(p.id, { ...p, likes: p.likes || 0 });
-    for (const p of (localState.added || [])) byId.set(p.id, p);
-    for (const id of (localState.liked || [])) if (byId.has(id)) byId.get(id).likes = (byId.get(id).likes || 0) + 1;
+    for (const p of (seed.places || [])) byId.set(p.id, { ...p, likes: p.likes || 0, dislikes: p.dislikes || 0 });
+    for (const p of (localState.added || [])) byId.set(p.id, { ...p, likes: p.likes || 0, dislikes: p.dislikes || 0 });
+    for (const [id, v] of Object.entries(localState.votes || {})) {
+      if (!byId.has(id)) continue;
+      if (v === 'like') byId.get(id).likes = (byId.get(id).likes || 0) + 1;
+      if (v === 'dislike') byId.get(id).dislikes = (byId.get(id).dislikes || 0) + 1;
+    }
     allPlaces = [...byId.values()];
     commentsMap = localState.comments || {};
   }
@@ -571,12 +606,15 @@ async function loadData() {
 
 function rankPlaces(list) {
   const origin = lab ? [lab.lat, lab.lng] : null;
-  const maxLikes = Math.max(1, ...list.map(x => x.likes || 0));
+  const maxTot = Math.max(1, ...list.map(x => (x.likes || 0) + (x.dislikes || 0)));
   return list.map(x => {
+    const st = voteStats(x);
     const dist = origin ? meters(origin, [x.lat, x.lng]) : null;
-    const sLike = Math.log1p(x.likes || 0) / Math.log1p(maxLikes);
+    // 라플라스 보정 긍정 비율 + 참여도 + 거리 (1:1:1)
+    const sRatio = (st.likes + 1) / (st.total + 2);
+    const sVol = Math.log1p(st.total) / Math.log1p(maxTot);
     const sDist = dist != null ? 1 / (1 + dist / 500) : 0.5;
-    return { ...x, dist, score: (sLike + sDist) / 2 };
+    return { ...x, dist, st, score: (sRatio + sVol + sDist) / 3 };
   }).sort((a, b) => b.score - a.score || (b.likes || 0) - (a.likes || 0));
 }
 
@@ -585,14 +623,15 @@ function poolFilter(list) {
   const origin = lab ? [lab.lat, lab.lng] : null;
   const LUNCH = new Set(['fav', 'ok']);
   return list.filter(x => {
-    if (x.category === 'ban') return false;
-    if (pool === 'lunch_wish' && !LUNCH.has(x.category) && x.category !== 'wish') return false;
-    if (pool === 'lunch' && !LUNCH.has(x.category)) return false;
-    if (pool === 'fav' && x.category !== 'fav') return false;
-    if (pool === 'lab' && x.category !== 'lab') return false;
-    if (pool === 'party' && x.category !== 'party') return false;
-    if (pool === 'cafe' && x.category !== 'cafe') return false;
-    if (pool === 'wish' && x.category !== 'wish') return false;
+    const cat = voteStats(x).effectiveCat;
+    if (cat === 'ban') return false;
+    if (pool === 'lunch_wish' && !LUNCH.has(cat) && cat !== 'wish') return false;
+    if (pool === 'lunch' && !LUNCH.has(cat)) return false;
+    if (pool === 'fav' && cat !== 'fav') return false;
+    if (pool === 'lab' && cat !== 'lab') return false;
+    if (pool === 'party' && cat !== 'party') return false;
+    if (pool === 'cafe' && cat !== 'cafe') return false;
+    if (pool === 'wish' && cat !== 'wish') return false;
     if (origin && Number.isFinite(radiusM) && meters(origin, [x.lat, x.lng]) > radiusM) return false;
     return true;
   });
@@ -603,8 +642,9 @@ function renderMain() {
   const q = ($('searchInput').value || '').trim().toLowerCase();
   const LUNCH = new Set(['fav', 'ok']);
   const filtered = allPlaces.filter(x => {
-    if (activeCat === 'lunch' && !LUNCH.has(x.category)) return false;
-    else if (activeCat !== 'lunch' && x.category !== activeCat) return false;
+    const cat = voteStats(x).effectiveCat;
+    if (activeCat === 'lunch' && !LUNCH.has(cat)) return false;
+    else if (activeCat !== 'lunch' && cat !== activeCat) return false;
     if (q && !x.name.toLowerCase().includes(q) && !(x.memo || '').toLowerCase().includes(q)) return false;
     return true;
   });
@@ -614,42 +654,67 @@ function renderMain() {
     return;
   }
   $('placeList').replaceChildren(...sorted.map((x, idx) => {
-    const ti = TAG_INFO[x.category] || TAG_INFO.ok;
-    const liked = localState.liked.includes(x.id);
+    const st = x.st, ti = TAG_INFO[st.effectiveCat] || TAG_INFO.ok;
+    const myVote = localState.votes[x.id];
     const distTxt = x.dist != null ? (x.dist >= 1000 ? `${num(x.dist / 1000, 1)} km` : `${num(x.dist)} m`) : '';
     const cmts = (commentsMap[x.id] || []).length;
-    const metaParts = [distTxt, cmts ? `댓글 ${cmts}` : ''].filter(Boolean).join(' · ');
+    const metaParts = [`${Math.round(x.score * 100)}점`, distTxt, cmts ? `댓글 ${cmts}` : ''].filter(Boolean).join(' · ');
     const info = el('div', { className: 'place-row-info' },
       el('div', { className: 'place-row-title' }, el('span', { className: 'nm', textContent: x.name }), el('span', { className: 'tag-pill ' + ti.cls, textContent: ti.label })),
       el('div', { className: 'place-meta num', textContent: metaParts })
     );
+    if (st.total > 0) {
+      const pct = Math.round(st.ratio * 100);
+      const barCls = pct >= 70 ? '' : pct >= 40 ? ' mid' : ' low';
+      info.append(el('div', { className: 'ratio-wrap' },
+        el('div', { className: 'ratio-track' }, el('div', { className: 'ratio-fill' + barCls, style: `width:${pct}%` })),
+        el('span', { className: 'ratio-txt num', textContent: `${pct}%` })
+      ));
+    }
     if (x.memo) info.append(el('div', { className: 'place-memo', textContent: x.memo }));
     const rCls = idx < 3 ? ` r${idx + 1}` : '';
-    const likeBtn = el('button', {
-      type: 'button', className: 'like-chip num' + (liked ? ' on' : ''),
-      textContent: `👍 ${x.likes || 0}`,
-      onclick: e => { e.stopPropagation(); toggleLike(x.id); }
-    });
+    const voteBar = el('div', { className: 'vote-bar' },
+      el('button', {
+        type: 'button', className: 'like-chip num' + (myVote === 'like' ? ' on-like' : ''),
+        textContent: `👍 ${st.likes}`,
+        onclick: e => { e.stopPropagation(); votePlace(x.id, 'like'); }
+      }),
+      el('button', {
+        type: 'button', className: 'like-chip num' + (myVote === 'dislike' ? ' on-dislike' : ''),
+        textContent: `👎 ${st.dislikes}`,
+        onclick: e => { e.stopPropagation(); votePlace(x.id, 'dislike'); }
+      })
+    );
     const item = el('div', { className: 'place-item' + (selectedId === x.id ? ' active' : '') },
       el('div', { className: 'place-row-main' }, el('span', { className: 'rank-badge num' + rCls, textContent: String(idx + 1) }), info),
-      likeBtn
+      voteBar
     );
     item.onclick = () => openDetail(x.id);
     return item;
   }));
 }
 
-async function toggleLike(id) {
+async function votePlace(id, kind) {
   const p = allPlaces.find(x => x.id === id); if (!p) return;
-  const idx = localState.liked.indexOf(id);
-  const delta = idx >= 0 ? -1 : 1;
-  if (idx >= 0) localState.liked.splice(idx, 1); else localState.liked.push(id);
-  p.likes = Math.max(0, (p.likes || 0) + delta);
+  const prev = localState.votes[id];
+  if (prev === 'like') p.likes = Math.max(0, (p.likes || 0) - 1);
+  if (prev === 'dislike') p.dislikes = Math.max(0, (p.dislikes || 0) - 1);
+  if (prev === kind) {
+    delete localState.votes[id];
+  } else {
+    localState.votes[id] = kind;
+    if (kind === 'like') p.likes = (p.likes || 0) + 1;
+    else p.dislikes = (p.dislikes || 0) + 1;
+  }
   saveLocal();
   if (detailId === id) renderDetail(); else renderMain();
+  paint();
   if (USE_SB) {
     try {
-      await sbFetch(`places?id=eq.${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ likes: p.likes }) });
+      await sbFetch(`places?id=eq.${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ likes: p.likes || 0, dislikes: p.dislikes || 0 })
+      });
     } catch {}
   }
 }
@@ -683,13 +748,18 @@ function openDetail(id) {
 }
 function renderDetail() {
   const p = allPlaces.find(x => x.id === detailId); if (!p) return closeSubView();
-  const ti = TAG_INFO[p.category] || TAG_INFO.ok, liked = localState.liked.includes(p.id);
+  const st = voteStats(p), ti = TAG_INFO[st.effectiveCat] || TAG_INFO.ok, myVote = localState.votes[p.id];
   $('detailName').textContent = p.name;
-  $('detailLikeBtn').textContent = `👍 ${p.likes || 0}`;
-  $('detailLikeBtn').className = 'like-chip num' + (liked ? ' on' : '');
+  $('detailLikeBtn').textContent = `👍 ${st.likes}`;
+  $('detailLikeBtn').className = 'like-chip num' + (myVote === 'like' ? ' on-like' : '');
+  $('detailDislikeBtn').textContent = `👎 ${st.dislikes}`;
+  $('detailDislikeBtn').className = 'like-chip num' + (myVote === 'dislike' ? ' on-dislike' : '');
   $('detailTag').textContent = ti.label; $('detailTag').className = 'tag-pill ' + ti.cls;
   const dist = lab ? Math.round(meters([lab.lat, lab.lng], [p.lat, p.lng])) : null;
   $('detailDist').textContent = dist != null ? `제5공학관에서 ${dist >= 1000 ? num(dist / 1000, 1) + ' km' : num(dist) + ' m'}` : '';
+  $('detailGradeRule').textContent = st.total > 0
+    ? `긍정 ${Math.round(st.ratio * 100)}% (👍 ${st.likes} · 👎 ${st.dislikes}) · 2표 이상 시 70%↑ 맛집 / 40~69% 보통 / 40%↓ 비추`
+    : '아직 투표 없음 · 2표 이상 모이면 비율로 자동 분류 (70%↑ 맛집 / 40~69% 보통 / 40%↓ 비추)';
   $('linkNaver').href = `https://map.naver.com/p/search/${encodeURIComponent(p.name)}`;
   $('linkGoogle').href = `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
   $('detailMemo').hidden = !p.memo; $('detailMemo').textContent = p.memo || '';
@@ -730,10 +800,10 @@ async function submitNewPlace() {
     id: 'p_' + Date.now().toString(36),
     name, category: $('newCat').value,
     lat: +pendingCoord[0].toFixed(6), lng: +pendingCoord[1].toFixed(6),
-    memo: $('newMemo').value.trim(), likes: 1, author
+    memo: $('newMemo').value.trim(), likes: 1, dislikes: 0, author
   };
   allPlaces.unshift(item);
-  localState.liked.push(item.id);
+  localState.votes[item.id] = 'like';
   if (USE_SB) {
     try { await sbFetch('places', { method: 'POST', body: JSON.stringify(item) }); }
     catch { toast('DB 저장 실패 — 로컬에만 임시 반영됩니다.'); }
@@ -806,7 +876,7 @@ function paintNow() {
   for (const p of allPlaces) {
     const x = X(mx(p.lng)), y = Y(my(p.lat));
     if (x < -20 || y < -20 || x > w + 20 || y > h + 20) continue;
-    const isSel = selectedId === p.id, ti = TAG_INFO[p.category] || TAG_INFO.ok;
+    const isSel = selectedId === p.id, ti = TAG_INFO[voteStats(p).effectiveCat] || TAG_INFO.ok;
     if (isSel) { g.beginPath(); g.arc(x, y, 14, 0, 7); g.fillStyle = 'rgba(37, 99, 235, 0.2)'; g.fill(); }
     g.beginPath(); g.arc(x, y, isSel ? 7 : 5.5, 0, 7); g.fillStyle = ti.color; g.fill();
     g.lineWidth = 2.5; g.strokeStyle = '#fff'; g.stroke();
@@ -879,7 +949,8 @@ for (const b of $('catChips').querySelectorAll('.filter-chip')) b.onclick = () =
   activeCat = b.dataset.cat; renderMain();
 };
 $('detailBack').onclick = closeSubView;
-$('detailLikeBtn').onclick = () => toggleLike(detailId);
+$('detailLikeBtn').onclick = () => votePlace(detailId, 'like');
+$('detailDislikeBtn').onclick = () => votePlace(detailId, 'dislike');
 $('cmtSubmit').onclick = submitComment;
 $('cmtInput').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); submitComment(); } };
 $('addCancel').onclick = closeSubView;
