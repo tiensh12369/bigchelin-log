@@ -993,17 +993,32 @@ function recentVisitedIds() {
   return set;
 }
 
-async function markAteToday(placeId, placeName) {
+function isVisitedToday(placeId) {
+  const tod = todayKey();
+  return recentVisits.some(v => v.place_id === placeId && String(v.visit_date || '').slice(0, 10) === tod);
+}
+
+async function toggleAteToday(placeId, placeName) {
+  const tod = todayKey();
+  if (isVisitedToday(placeId)) {
+    recentVisits = recentVisits.filter(v => !(v.place_id === placeId && String(v.visit_date || '').slice(0, 10) === tod));
+    if (USE_SB) {
+      try { await sbFetch(`recent_visits?place_id=eq.${encodeURIComponent(placeId)}&visit_date=eq.${tod}`, { method: 'DELETE' }); }
+      catch { toast('취소 실패'); return; }
+    }
+    renderMain(); renderPoll(); if (detailId === placeId) renderDetail();
+    toast(`"${placeName}" 오늘 확정(방문 기록)을 취소했습니다.`);
+    return;
+  }
   const who = (localState.nick || '').trim() || '익명';
-  const day = todayKey();
-  const row = { visit_date: day, place_id: placeId, place_name: placeName, author: who };
+  const row = { visit_date: tod, place_id: placeId, place_name: placeName, author: who };
   recentVisits.unshift(row);
   if (USE_SB) {
     try { await sbFetch('recent_visits', { method: 'POST', body: JSON.stringify(row) }); }
-    catch { toast('방문 기록 저장 실패 (recent_visits SQL 실행 필요)'); return; }
+    catch { toast('방문 기록 저장 실패'); return; }
   }
-  renderMain();
-  toast(`"${placeName}" 오늘 방문 기록됨! 내일 점메추에서 자동 제외됩니다.`);
+  renderMain(); renderPoll(); if (detailId === placeId) renderDetail();
+  toast(`"${placeName}" 오늘 확정됨! 내일 점메추에서 자동 제외됩니다.`);
 }
 
 function rankPlaces(list) {
@@ -1184,7 +1199,7 @@ function runJmc() {
   if (p.memo) nodes.push(el('div', { style: 'margin-top:6px;font-size:13px', textContent: p.memo }));
   nodes.push(el('div', { className: 'jmc-actions' },
     el('button', { type: 'button', textContent: '상세 · 댓글', onclick: () => openDetail(p.id) }),
-    el('button', { type: 'button', textContent: '✓ 오늘 여기 감', onclick: () => markAteToday(p.id, p.name) }),
+    el('button', { type: 'button', textContent: isVisitedToday(p.id) ? '✓ 오늘 확정됨' : '✓ 오늘 여기 감', onclick: () => toggleAteToday(p.id, p.name) }),
     el('button', { type: 'button', textContent: '다시 뽑기', onclick: runJmc })
   ));
   box.replaceChildren(...nodes);
@@ -1214,11 +1229,22 @@ function renderPoll() {
       })
     );
     if (item.place_id) {
-      acts.append(el('button', { type: 'button', className: 'bal-log-edit', textContent: '확정', title: '오늘 여기서 먹음으로 기록', onclick: () => markAteToday(item.place_id, item.place_name) }));
+      const done = isVisitedToday(item.place_id);
+      acts.append(el('button', {
+        type: 'button',
+        className: 'bal-log-edit',
+        style: done ? 'background:#059669;color:#fff;border-color:#059669' : '',
+        textContent: done ? '✓ 확정됨' : '확정',
+        title: done ? '다시 누르면 오늘 확정 취소' : '오늘 여기서 먹음으로 확정',
+        onclick: () => toggleAteToday(item.place_id, item.place_name)
+      }));
     }
-    if (isMaster()) {
-      acts.append(el('button', { type: 'button', className: 'cmt-del', textContent: '삭제', onclick: () => deletePoll(item) }));
-    }
+    acts.append(el('button', {
+      type: 'button', className: 'bal-log-edit',
+      style: 'color:#dc2626;padding:3px 8px;font-weight:800',
+      textContent: '−', title: '후보에서 빼기',
+      onclick: () => deletePoll(item)
+    }));
     return el('div', { className: 'poll-card' },
       el('div', { className: 'poll-top' },
         el('span', { className: 'poll-name', textContent: `${idx === 0 && voters.length > 0 ? '👑 ' : ''}${item.place_name}` }),
@@ -1265,12 +1291,14 @@ async function togglePollVote(item) {
 }
 
 async function deletePoll(item) {
-  if (!isMaster()) return;
+  const voters = Array.isArray(item.voters) ? item.voters : [];
+  if (voters.length > 1 && !confirm(`"${item.place_name}" 후보(${voters.length}표)를 목록에서 뺄까요?`)) return;
   if (USE_SB && item.id != null) {
     try { await sbFetch(`daily_polls?id=eq.${encodeURIComponent(item.id)}`, { method: 'DELETE' }); } catch {}
   }
   dailyPolls = dailyPolls.filter(x => x.id !== item.id);
   renderPoll();
+  toast(`"${item.place_name}" 후보에서 제거했습니다.`);
 }
 
 function openDetail(id) {
@@ -1310,6 +1338,10 @@ function renderDetail() {
 
   $('linkNaver').href = `https://map.naver.com/p/search/${encodeURIComponent(p.name)}`;
   $('linkGoogle').href = `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
+  const ate = isVisitedToday(p.id);
+  $('ateTodayBtn').textContent = ate ? '✓ 오늘 여기서 먹음 (다시 누르면 취소)' : '✓ 오늘 여기서 먹음 (내일 점메추 제외)';
+  $('ateTodayBtn').style.background = ate ? '#059669' : '';
+  $('ateTodayBtn').style.color = ate ? '#fff' : '';
   $('detailMemo').hidden = !p.memo; $('detailMemo').textContent = p.memo || '';
   const mList = menuListOf(p);
   if (!mList.length) $('detailMenus').replaceChildren(el('span', { className: 'sec-sub', textContent: '등록된 대표 메뉴가 없습니다.' }));
@@ -1963,7 +1995,7 @@ for (const b of $('hudTabs').querySelectorAll('.hud-tab')) b.onclick = () => {
 };
 $('pollAddBtn').onclick = addPollCandidate;
 $('pollInput').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addPollCandidate(); } };
-$('ateTodayBtn').onclick = () => { const p = allPlaces.find(x => x.id === detailId); if (p) markAteToday(p.id, p.name); };
+$('ateTodayBtn').onclick = () => { const p = allPlaces.find(x => x.id === detailId); if (p) toggleAteToday(p.id, p.name); };
 $('menuAddBtn').onclick = addMenuTags;
 $('menuInput').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addMenuTags(); } };
 $('searchInput').oninput = renderMain;
