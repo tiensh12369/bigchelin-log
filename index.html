@@ -352,6 +352,13 @@ button.pill.accent:hover { background: #1d4ed8; }
 .tag-wish { background: rgba(124, 58, 237, 0.11); color: #7c3aed; }
 .tag-ban { background: rgba(100, 116, 139, 0.14); color: #475569; }
 .tag-cuisine { background: #f1f5f9; color: #334155; border: 1px solid rgba(15, 23, 42, 0.08); }
+.tag-closed { background: rgba(220, 38, 38, 0.13); color: #dc2626; }
+.day-picker { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 6px; }
+.day-btn {
+  border: 1px solid var(--line); background: #fff; color: var(--ink2);
+  border-radius: 8px; padding: 6px 0; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.day-btn[aria-pressed="true"] { background: #dc2626; color: #fff; border-color: #dc2626; }
 
 .vote-bar { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .like-chip {
@@ -692,6 +699,21 @@ button.pill.accent:hover { background: #1d4ed8; }
             <button type="button" class="soft-btn" id="menuAddBtn" style="padding:5px 11px;font-size:12px">+ 추가</button>
           </div>
         </div>
+        <div class="menu-box">
+          <div class="sec-head" style="margin-bottom:2px">
+            <h3 class="sec-title">📅 정기 휴무일</h3>
+            <span class="sec-sub" id="closedLabel">휴무일 없음</span>
+          </div>
+          <div class="day-picker" id="dayPicker">
+            <button type="button" class="day-btn" data-day="월" aria-pressed="false">월</button>
+            <button type="button" class="day-btn" data-day="화" aria-pressed="false">화</button>
+            <button type="button" class="day-btn" data-day="수" aria-pressed="false">수</button>
+            <button type="button" class="day-btn" data-day="목" aria-pressed="false">목</button>
+            <button type="button" class="day-btn" data-day="금" aria-pressed="false">금</button>
+            <button type="button" class="day-btn" data-day="토" aria-pressed="false">토</button>
+            <button type="button" class="day-btn" data-day="일" aria-pressed="false">일</button>
+          </div>
+        </div>
 
         <div class="sec">
           <div class="sec-head" style="align-items:center">
@@ -818,8 +840,14 @@ function cuisineOf(p) {
   if (p.category === 'cafe') return '';
   return p.cuisine || detectCuisine('', p.name || '', p.memo || '', p.category);
 }
+const TODAY_DOW = () => '일월화수목금토'[new Date().getDay()];
+function closedListOf(p) {
+  return String(p && p.closed_days || '').split(/[,·/\s]+/).map(s => s.trim()).filter(Boolean);
+}
+function isClosedToday(p) { return closedListOf(p).includes(TODAY_DOW()); }
 function badgeNodes(st, p) {
   const out = [];
+  if (p && isClosedToday(p)) out.push(el('span', { className: 'tag-pill tag-closed', textContent: '🔴 오늘 휴무' }));
   if (st.role !== 'none' && TAG_INFO[st.role]) out.push(el('span', { className: 'tag-pill ' + TAG_INFO[st.role].cls, textContent: TAG_INFO[st.role].label }));
   if (st.grade && TAG_INFO[st.grade]) out.push(el('span', { className: 'tag-pill ' + TAG_INFO[st.grade].cls, textContent: TAG_INFO[st.grade].label }));
   const cu = p ? cuisineOf(p) : '';
@@ -859,7 +887,7 @@ function formatKoDate(ymdStr) {
   return `${ymdStr} ${DOW_KO[new Date(y, m - 1, d).getDay()]}`;
 }
 
-let lab = null, allPlaces = [], commentsMap = {}, balanceLogs = [], dailyPolls = [], recentVisits = [], weatherInfo = null, hasCuisineCol = false, hasMenusCol = false, activeCat = 'lunch', hudTab = 'main', selectedId = null, detailId = null, detailTab = 'cmt', pinMode = false, pendingCoord = null;
+let lab = null, allPlaces = [], commentsMap = {}, balanceLogs = [], dailyPolls = [], recentVisits = [], weatherInfo = null, hasCuisineCol = false, hasMenusCol = false, hasClosedCol = false, activeCat = 'lunch', hudTab = 'main', selectedId = null, detailId = null, detailTab = 'cmt', pinMode = false, pendingCoord = null;
 function menuListOf(p) {
   return String(p && p.menus || '').split(/[,·/]+/).map(s => s.trim()).filter(Boolean);
 }
@@ -916,6 +944,7 @@ async function loadData() {
       allPlaces = (rows || []).map(p => ({ ...p, likes: p.likes || 0, dislikes: p.dislikes || 0 }));
       hasCuisineCol = !!(rows && rows.length && 'cuisine' in rows[0]);
       hasMenusCol = !!(rows && rows.length && 'menus' in rows[0]);
+      hasClosedCol = !!(rows && rows.length && 'closed_days' in rows[0]);
       commentsMap = {};
       for (const c of (cmts || [])) (commentsMap[c.place_id] ||= []).push(c);
       balanceLogs = blogs || [];
@@ -1044,7 +1073,7 @@ function poolFilter(list) {
   const skip = $('skipRecent') && $('skipRecent').checked ? recentVisitedIds() : new Set();
   return list.filter(x => {
     const st = voteStats(x);
-    if (st.grade === 'ban') return false;
+    if (st.grade === 'ban' || isClosedToday(x)) return false;
     if (skip.has(x.id)) return false;
     if (pool === 'lunch' && st.role !== 'none') return false;
     if (pool === 'fav' && st.grade !== 'fav') return false;
@@ -1352,6 +1381,11 @@ function renderDetail() {
     document.createTextNode(m),
     el('button', { type: 'button', textContent: '×', title: '메뉴 삭제', onclick: () => removeMenuTag(p, m) })
   )));
+  const cDays = closedListOf(p);
+  $('closedLabel').textContent = cDays.length ? `매주 ${cDays.join('·')} 휴무` : '휴무일 없음';
+  for (const b of $('dayPicker').querySelectorAll('.day-btn')) {
+    b.setAttribute('aria-pressed', cDays.includes(b.dataset.day) ? 'true' : 'false');
+  }
   const cmts = commentsMap[p.id] || [];
   const pLogs = balanceLogs.filter(l => l.place_id === p.id);
   $('cmtCount').textContent = detailTab === 'bal' ? `${pLogs.length}건` : `${cmts.length}개`;
@@ -1639,6 +1673,22 @@ function addMenuTags() {
 }
 function removeMenuTag(p, target) {
   savePlaceMenus(p, menuListOf(p).filter(m => m !== target));
+}
+async function toggleClosedDay(day) {
+  const p = allPlaces.find(x => x.id === detailId); if (!p) return;
+  const cur = closedListOf(p), idx = cur.indexOf(day);
+  if (idx >= 0) cur.splice(idx, 1); else cur.push(day);
+  const order = '월화수목금토일';
+  cur.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  const joined = cur.join(',');
+  p.closed_days = joined;
+  if (USE_SB && hasClosedCol) {
+    try { await sbFetch(`places?id=eq.${encodeURIComponent(p.id)}`, { method: 'PATCH', body: JSON.stringify({ closed_days: joined }) }); }
+    catch { toast('휴무일 저장 실패 (closed_days 컬럼 추가 확인 필요)'); }
+  } else {
+    saveLocal();
+  }
+  renderDetail();
 }
 
 async function submitNewPlace() {
@@ -2007,6 +2057,7 @@ $('pollInput').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); a
 $('ateTodayBtn').onclick = () => { const p = allPlaces.find(x => x.id === detailId); if (p) toggleAteToday(p.id, p.name); };
 $('menuAddBtn').onclick = addMenuTags;
 $('menuInput').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addMenuTags(); } };
+for (const b of $('dayPicker').querySelectorAll('.day-btn')) b.onclick = () => toggleClosedDay(b.dataset.day);
 $('searchInput').oninput = renderMain;
 for (const b of $('catChips').querySelectorAll('.filter-chip')) b.onclick = () => {
   for (const o of $('catChips').children) o.setAttribute('aria-pressed', o === b);
