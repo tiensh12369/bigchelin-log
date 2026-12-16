@@ -534,13 +534,16 @@ async function sha256(str) {
 
 const cfg = window.BIGCHELIN_CONFIG || {};
 const USE_SB = !!(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY);
+const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const localState = (() => {
   try {
-    const s = JSON.parse(localStorage.getItem('bigchelin_local') || '{"votes":{},"added":[],"comments":{},"nick":""}');
-    if (!s.votes) { s.votes = {}; for (const id of (s.liked || [])) s.votes[id] = 'like'; }
+    const s = JSON.parse(localStorage.getItem('bigchelin_local') || '{"dailyVotes":{},"localDeltas":{},"added":[],"comments":{},"nick":""}');
+    if (!s.dailyVotes) s.dailyVotes = {};
+    if (!s.localDeltas) s.localDeltas = {};
     return s;
-  } catch { return { votes: {}, added: [], comments: {}, nick: '' }; }
+  } catch { return { dailyVotes: {}, localDeltas: {}, added: [], comments: {}, nick: '' }; }
 })();
+const todayVoteOf = id => (localState.dailyVotes[todayKey()] || {})[id] || null;
 const saveLocal = () => { try { localStorage.setItem('bigchelin_local', JSON.stringify(localState)); } catch {} };
 
 let lab = null, allPlaces = [], commentsMap = {}, activeCat = 'lunch', selectedId = null, detailId = null, pinMode = false, pendingCoord = null;
@@ -610,10 +613,10 @@ async function loadData() {
     const byId = new Map();
     for (const p of (seed.places || [])) byId.set(p.id, { ...p, likes: p.likes || 0, dislikes: p.dislikes || 0 });
     for (const p of (localState.added || [])) byId.set(p.id, { ...p, likes: p.likes || 0, dislikes: p.dislikes || 0 });
-    for (const [id, v] of Object.entries(localState.votes || {})) {
+    for (const [id, d] of Object.entries(localState.localDeltas || {})) {
       if (!byId.has(id)) continue;
-      if (v === 'like') byId.get(id).likes = (byId.get(id).likes || 0) + 1;
-      if (v === 'dislike') byId.get(id).dislikes = (byId.get(id).dislikes || 0) + 1;
+      byId.get(id).likes = Math.max(0, (byId.get(id).likes || 0) + (d.likes || 0));
+      byId.get(id).dislikes = Math.max(0, (byId.get(id).dislikes || 0) + (d.dislikes || 0));
     }
     allPlaces = [...byId.values()];
     commentsMap = localState.comments || {};
@@ -674,7 +677,7 @@ function renderMain() {
   }
   $('placeList').replaceChildren(...sorted.map((x, idx) => {
     const st = x.st, ti = TAG_INFO[st.effectiveCat] || TAG_INFO.ok;
-    const myVote = localState.votes[x.id];
+    const myVote = todayVoteOf(x.id);
     const distTxt = x.dist != null ? (x.dist >= 1000 ? `${num(x.dist / 1000, 1)} km` : `${num(x.dist)} m`) : '';
     const cmts = (commentsMap[x.id] || []).length;
     const metaParts = [`${Math.round(x.score * 100)}점`, distTxt, cmts ? `댓글 ${cmts}` : ''].filter(Boolean).join(' · ');
@@ -715,15 +718,25 @@ function renderMain() {
 
 async function votePlace(id, kind) {
   const p = allPlaces.find(x => x.id === id); if (!p) return;
-  const prev = localState.votes[id];
-  if (prev === 'like') p.likes = Math.max(0, (p.likes || 0) - 1);
-  if (prev === 'dislike') p.dislikes = Math.max(0, (p.dislikes || 0) - 1);
+  const day = todayKey();
+  const dayMap = (localState.dailyVotes[day] ||= {});
+  const prev = dayMap[id] || null;
+  let dLike = 0, dDislike = 0;
+  if (prev === 'like') dLike -= 1;
+  if (prev === 'dislike') dDislike -= 1;
   if (prev === kind) {
-    delete localState.votes[id];
+    delete dayMap[id];
   } else {
-    localState.votes[id] = kind;
-    if (kind === 'like') p.likes = (p.likes || 0) + 1;
-    else p.dislikes = (p.dislikes || 0) + 1;
+    dayMap[id] = kind;
+    if (kind === 'like') dLike += 1;
+    else dDislike += 1;
+  }
+  p.likes = Math.max(0, (p.likes || 0) + dLike);
+  p.dislikes = Math.max(0, (p.dislikes || 0) + dDislike);
+  if (!USE_SB) {
+    const curD = (localState.localDeltas[id] ||= { likes: 0, dislikes: 0 });
+    curD.likes = (curD.likes || 0) + dLike;
+    curD.dislikes = (curD.dislikes || 0) + dDislike;
   }
   saveLocal();
   if (detailId === id) renderDetail(); else renderMain();
@@ -767,7 +780,7 @@ function openDetail(id) {
 }
 function renderDetail() {
   const p = allPlaces.find(x => x.id === detailId); if (!p) return closeSubView();
-  const st = voteStats(p), ti = TAG_INFO[st.effectiveCat] || TAG_INFO.ok, myVote = localState.votes[p.id];
+  const st = voteStats(p), ti = TAG_INFO[st.effectiveCat] || TAG_INFO.ok, myVote = todayVoteOf(p.id);
   $('detailName').textContent = p.name;
   $('detailLikeBtn').textContent = `👍 ${st.likes}`;
   $('detailLikeBtn').className = 'like-chip num' + (myVote === 'like' ? ' on-like' : '');
@@ -820,10 +833,9 @@ async function submitNewPlace() {
     id: 'p_' + Date.now().toString(36),
     name, category: $('newCat').value,
     lat: +pendingCoord[0].toFixed(6), lng: +pendingCoord[1].toFixed(6),
-    memo: $('newMemo').value.trim(), likes: 1, dislikes: 0, author
+    memo: $('newMemo').value.trim(), likes: 0, dislikes: 0, author
   };
   allPlaces.unshift(item);
-  localState.votes[item.id] = 'like';
   if (USE_SB) {
     try { await sbFetch('places', { method: 'POST', body: JSON.stringify(item) }); }
     catch { toast('DB 저장 실패 — 로컬에만 임시 반영됩니다.'); }
