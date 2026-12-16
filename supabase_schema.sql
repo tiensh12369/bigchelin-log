@@ -55,3 +55,34 @@ create policy "balance_logs_select" on public.balance_logs for select using (tru
 create policy "balance_logs_insert" on public.balance_logs for insert with check (true);
 create policy "balance_logs_update" on public.balance_logs for update using (true) with check (true);
 create policy "balance_logs_delete" on public.balance_logs for delete using (true);
+
+create table if not exists public.daily_polls (
+  id bigint generated always as identity primary key,
+  poll_date date not null default current_date,
+  place_id text,
+  place_name text not null,
+  author text not null default '익명',
+  voters jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.recent_visits (
+  id bigint generated always as identity primary key,
+  visit_date date not null default current_date,
+  place_id text not null,
+  place_name text not null,
+  author text not null default '익명',
+  created_at timestamptz not null default now()
+);
+
+alter table public.daily_polls enable row level security;
+alter table public.recent_visits enable row level security;
+
+create policy "daily_polls_select" on public.daily_polls for select using (true);
+create policy "daily_polls_insert" on public.daily_polls for insert with check (true);
+create policy "daily_polls_update" on public.daily_polls for update using (true) with check (true);
+create policy "daily_polls_delete" on public.daily_polls for delete using (true);
+
+create policy "recent_visits_select" on public.recent_visits for select using (true);
+create policy "recent_visits_insert" on public.recent_visits for insert with check (true);
+create policy "recent_visits_delete" on public.recent_visits for delete using (true);

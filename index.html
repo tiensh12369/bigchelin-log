@@ -437,15 +437,65 @@ button.pill.accent:hover { background: #1d4ed8; }
   font-size: 13px; font-weight: 500; box-shadow: 0 10px 28px rgba(15, 23, 42, 0.22);
 }
 
+.sheet-handle {
+  display: none; width: 42px; height: 4px; border-radius: 99px;
+  background: rgba(15, 23, 42, 0.22); margin: 8px auto 2px; flex-shrink: 0; cursor: grab;
+}
+.hud-tabs {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+  padding: 6px 16px 8px; border-bottom: 1px solid var(--line); background: rgba(255,255,255,0.45); flex-shrink: 0;
+}
+.hud-tab {
+  border: 0; background: var(--subtle); color: var(--ink2);
+  padding: 7px 8px; border-radius: 10px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.hud-tab[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.wx-row {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
+  margin-bottom: 10px; font-size: 12px; color: var(--ink2);
+}
+.wx-pill {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
+  background: #fff; border: 1px solid var(--line); font-weight: 600; color: var(--ink);
+}
+.opt-checks { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; font-size: 12px; color: var(--ink2); }
+.opt-checks label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; font-weight: 600; }
+.opt-checks input { accent-color: var(--s2); margin: 0; }
+.ate-btn {
+  width: 100%; margin: 8px 0 4px; border: 1px solid rgba(5, 150, 105, 0.35);
+  background: rgba(5, 150, 105, 0.08); color: #059669; border-radius: 10px;
+  padding: 7px 10px; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
+}
+.ate-btn:hover { background: #059669; color: #fff; }
+.poll-card {
+  background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 8px;
+}
+.poll-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.poll-name { font-size: 14px; font-weight: 700; color: var(--ink); }
+.poll-bar { height: 7px; border-radius: 99px; background: var(--subtle); overflow: hidden; margin-bottom: 6px; }
+.poll-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #f97316, #e11d48); }
+.poll-voters { font-size: 11.5px; color: var(--ink2); }
+.poll-add-row { display: flex; gap: 6px; margin-bottom: 12px; }
+.poll-add-row input {
+  flex: 1; min-width: 0; border: 1px solid var(--line); background: #fff; border-radius: 10px;
+  padding: 8px 10px; font: inherit; font-size: 13px; outline: none;
+}
+.poll-add-row input:focus { border-color: var(--s1); }
+
 @media (max-width: 760px) {
-  #hud { top: auto; left: 10px; right: 10px; bottom: 10px; width: auto; height: 54vh; }
-  #app.collapsed #hud { transform: translateY(calc(100% + 20px)); }
-  #toggleHud { top: auto; bottom: calc(54vh + 18px); left: 12px; }
-  #app.collapsed #toggleHud { bottom: 16px; left: 12px; }
-  .top-bar { left: 12px; right: 12px; top: 12px; }
-  #app.collapsed .top-bar { left: 12px; }
-  .map-controls { bottom: calc(54vh + 18px); right: 12px; }
-  #app.collapsed .map-controls { bottom: 16px; }
+  .sheet-handle { display: block; }
+  .hud-head { padding: 4px 16px 10px; touch-action: none; user-select: none; cursor: grab; }
+  #hud {
+    top: auto; left: 8px; right: 8px; bottom: 0; width: auto; height: 48vh;
+    border-radius: 20px 20px 0 0; transition: height .24s cubic-bezier(.22,1,.36,1);
+  }
+  #hud.dragging { transition: none; }
+  #hud.sheet-peek { height: 68px; }
+  #hud.sheet-half { height: 48vh; }
+  #hud.sheet-full { height: 84vh; }
+  #toggleHud { display: none; }
+  .top-bar { left: 10px; right: 10px; top: 10px; }
+  .map-controls { bottom: auto; top: 60px; right: 10px; }
   #credit { display: none; }
 }
 </style>
@@ -474,26 +524,37 @@ button.pill.accent:hover { background: #1d4ed8; }
     <button type="button" class="pill accent" id="addPlaceBtn">+ 식당 추가</button>
   </div>
 
-  <aside id="hud">
-    <div class="hud-head">
-      <div class="hud-brand">
-        <div class="hud-mark">B</div>
-        <span class="brand-word">빅슐랭<span class="brand-dot">.log</span></span>
+  <aside id="hud" class="sheet-half">
+    <div id="sheetDragZone">
+      <div class="sheet-handle" id="sheetHandle" title="위아래로 끌어 지도 크기 조절"></div>
+      <div class="hud-head">
+        <div class="hud-brand">
+          <div class="hud-mark">B</div>
+          <span class="brand-word">빅슐랭<span class="brand-dot">.log</span></span>
+        </div>
+        <button type="button" class="nick-btn" id="nickBtn">닉네임 설정</button>
       </div>
-      <button type="button" class="nick-btn" id="nickBtn">닉네임 설정</button>
     </div>
     <div id="nickBar" class="nick-bar" hidden>
       <input type="text" id="nickInput" maxlength="16" placeholder="닉네임 입력 (비우면 익명)">
       <button type="button" class="soft-btn" id="nickSave" style="padding:6px 12px">저장</button>
+    </div>
+    <div class="hud-tabs" id="hudTabs">
+      <button type="button" class="hud-tab" data-htab="main" aria-pressed="true">🍽️ 추천 · 랭킹</button>
+      <button type="button" class="hud-tab" data-htab="poll" aria-pressed="false">🗳️ 오늘 투표 <span id="pollBadge" class="num"></span></button>
     </div>
 
     <div class="hud-body">
       <!-- 메인 리스트 뷰 -->
       <section id="mainView">
         <div class="jmc-card">
-          <div class="sec-head" style="margin-bottom:10px">
+          <div class="sec-head" style="margin-bottom:8px">
             <h3 class="sec-title">오늘의 메뉴 추천</h3>
             <span class="sec-sub num" id="jmcPoolInfo"></span>
+          </div>
+          <div class="wx-row">
+            <span class="wx-pill num" id="wxPill">🌤️ 날씨 불러오는 중...</span>
+            <span id="wxTip"></span>
           </div>
           <div class="filter-grid" style="grid-template-columns:1fr 1fr 1fr">
             <div class="field"><label for="jmcPool">추천 대상</label>
@@ -524,6 +585,10 @@ button.pill.accent:hover { background: #1d4ed8; }
               </select>
             </div>
           </div>
+          <div class="opt-checks">
+            <label><input type="checkbox" id="wxBoost" checked> 🌤️ 날씨 맞춤</label>
+            <label><input type="checkbox" id="skipRecent" checked> 🚫 어제 간 곳 제외</label>
+          </div>
           <button type="button" class="jmc-btn" id="jmcGo">추천 뽑기</button>
           <div id="jmcResult" class="jmc-result" hidden></div>
         </div>
@@ -545,6 +610,20 @@ button.pill.accent:hover { background: #1d4ed8; }
           </div>
           <div class="place-list" id="placeList"></div>
         </div>
+      </section>
+
+      <!-- 오늘의 점심 투표 뷰 -->
+      <section id="pollView" hidden>
+        <div class="sec-head">
+          <h3 class="sec-title">🗳️ 오늘의 점심 후보 투표</h3>
+          <span class="sec-sub num" id="pollDateLabel"></span>
+        </div>
+        <div class="poll-add-row">
+          <input type="text" id="pollInput" list="placeDatalist" placeholder="후보 식당 이름 입력 또는 선택">
+          <datalist id="placeDatalist"></datalist>
+          <button type="button" class="soft-btn" id="pollAddBtn" style="flex-shrink:0">+ 후보 올리기</button>
+        </div>
+        <div id="pollList"></div>
       </section>
 
       <!-- 장소 상세 뷰 -->
@@ -578,6 +657,7 @@ button.pill.accent:hover { background: #1d4ed8; }
           <a id="linkNaver" class="ext-link" target="_blank" rel="noopener noreferrer">네이버 지도 ↗</a>
           <a id="linkGoogle" class="ext-link" target="_blank" rel="noopener noreferrer">구글 지도 ↗</a>
         </div>
+        <button type="button" id="ateTodayBtn" class="ate-btn">✓ 오늘 여기서 먹음 (내일 점메추 제외)</button>
         <div id="detailMemo" class="memo-card" hidden></div>
 
         <div class="sec">
@@ -745,7 +825,7 @@ function formatKoDate(ymdStr) {
   return `${ymdStr} ${DOW_KO[new Date(y, m - 1, d).getDay()]}`;
 }
 
-let lab = null, allPlaces = [], commentsMap = {}, balanceLogs = [], hasCuisineCol = false, activeCat = 'lunch', selectedId = null, detailId = null, detailTab = 'cmt', pinMode = false, pendingCoord = null;
+let lab = null, allPlaces = [], commentsMap = {}, balanceLogs = [], dailyPolls = [], recentVisits = [], weatherInfo = null, hasCuisineCol = false, activeCat = 'lunch', hudTab = 'main', selectedId = null, detailId = null, detailTab = 'cmt', pinMode = false, pendingCoord = null;
 
 function el(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
 let toastTimer;
@@ -788,21 +868,26 @@ async function loadData() {
     $('syncDot').className = 'mode-dot';
     $('syncLabel').textContent = '실시간 공유 중';
     try {
-      const [rows, cmts, blogs] = await Promise.all([
+      const [rows, cmts, blogs, polls, rvis] = await Promise.all([
         sbFetch('places?select=*&order=likes.desc'),
         sbFetch('comments?select=*&order=created_at.desc'),
-        sbFetch('balance_logs?select=*&order=log_date.desc,id.desc').catch(() => [])
+        sbFetch('balance_logs?select=*&order=log_date.desc,id.desc').catch(() => []),
+        sbFetch(`daily_polls?poll_date=eq.${todayKey()}&select=*&order=id.desc`).catch(() => []),
+        sbFetch('recent_visits?select=*&order=visit_date.desc&limit=60').catch(() => [])
       ]);
       allPlaces = (rows || []).map(p => ({ ...p, likes: p.likes || 0, dislikes: p.dislikes || 0 }));
       hasCuisineCol = !!(rows && rows.length && 'cuisine' in rows[0]);
       commentsMap = {};
       for (const c of (cmts || [])) (commentsMap[c.place_id] ||= []).push(c);
       balanceLogs = blogs || [];
+      dailyPolls = polls || [];
+      recentVisits = rvis || [];
     } catch (err) {
       toast('실시간 DB 연결 실패 — 기본 목록을 표시합니다.');
       allPlaces = [...(seed.places || []), ...(localState.added || [])];
       commentsMap = localState.comments || {};
       balanceLogs = localState.balLogs || [];
+      dailyPolls = []; recentVisits = [];
     }
   } else {
     $('syncDot').className = 'mode-dot local';
@@ -825,7 +910,64 @@ async function loadData() {
   }
   view = fit();
   renderMain();
+  renderPoll();
   paint();
+  loadWeather();
+}
+
+// 충북대 제5공학관 실시간 날씨 (Open-Meteo, 무료·키 불필요)
+async function loadWeather() {
+  const lat = lab ? lab.lat : 36.624077, lng = lab ? lab.lng : 127.45808;
+  try {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,weather_code&timezone=Asia%2FSeoul`);
+    if (!r.ok) throw 0;
+    const cur = (await r.json()).current;
+    const temp = Math.round(cur.temperature_2m), code = cur.weather_code;
+    const wet = code >= 51;
+    const snow = (code >= 71 && code <= 77) || code >= 85;
+    const kind = snow ? 'snow' : wet ? 'rain' : temp <= 5 ? 'cold' : temp >= 27 ? 'hot' : 'nice';
+    const icon = snow ? '❄️ 눈' : wet ? '🌧️ 비' : code <= 1 ? '☀️ 맑음' : '⛅ 흐림';
+    const tip = kind === 'rain' || kind === 'snow' ? '가까운 곳 · 국물 요리 우선'
+      : kind === 'cold' ? '따뜻한 국물 · 찌개 우선'
+      : kind === 'hot' ? '시원한 면 · 가벼운 메뉴 우선'
+      : '산책 겸 1 km 이내 추천';
+    weatherInfo = { temp, kind, icon, tip };
+    $('wxPill').textContent = `${icon} ${temp}°C`;
+    $('wxTip').textContent = tip;
+  } catch {
+    $('wxPill').textContent = '🌤️ 날씨 정보 없음';
+    $('wxTip').textContent = '';
+  }
+}
+
+function recentVisitedIds() {
+  const now = new Date();
+  const yest = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  const yestKey = `${yest.getFullYear()}-${String(yest.getMonth() + 1).padStart(2, '0')}-${String(yest.getDate()).padStart(2, '0')}`;
+  const tod = todayKey();
+  const set = new Set();
+  for (const v of recentVisits) {
+    const d = String(v.visit_date || '').slice(0, 10);
+    if (d === yestKey || d === tod) set.add(v.place_id);
+  }
+  for (const l of balanceLogs) {
+    const d = String(l.log_date || '').slice(0, 10);
+    if (d === yestKey || d === tod) set.add(l.place_id);
+  }
+  return set;
+}
+
+async function markAteToday(placeId, placeName) {
+  const who = (localState.nick || '').trim() || '익명';
+  const day = todayKey();
+  const row = { visit_date: day, place_id: placeId, place_name: placeName, author: who };
+  recentVisits.unshift(row);
+  if (USE_SB) {
+    try { await sbFetch('recent_visits', { method: 'POST', body: JSON.stringify(row) }); }
+    catch { toast('방문 기록 저장 실패 (recent_visits SQL 실행 필요)'); return; }
+  }
+  renderMain();
+  toast(`"${placeName}" 오늘 방문 기록됨! 내일 점메추에서 자동 제외됩니다.`);
 }
 
 function rankPlaces(list) {
@@ -845,9 +987,11 @@ function rankPlaces(list) {
 function poolFilter(list) {
   const pool = $('jmcPool').value, cuFilter = $('jmcCuisine').value, rad = $('jmcRadius').value, radiusM = rad === 'all' ? Infinity : +rad;
   const origin = lab ? [lab.lat, lab.lng] : null;
+  const skip = $('skipRecent') && $('skipRecent').checked ? recentVisitedIds() : new Set();
   return list.filter(x => {
     const st = voteStats(x);
     if (st.grade === 'ban') return false;
+    if (skip.has(x.id)) return false;
     if (pool === 'lunch' && st.role !== 'none') return false;
     if (pool === 'fav' && st.grade !== 'fav') return false;
     if (pool === 'lab' && st.role !== 'lab') return false;
@@ -969,8 +1113,30 @@ async function votePlace(id, kind) {
 function runJmc() {
   const bag = poolFilter(allPlaces), box = $('jmcResult');
   box.hidden = false;
-  if (!bag.length) { box.replaceChildren(el('div', { className: 'sec-sub', textContent: '조건에 맞는 식당이 없습니다. 반경을 넓혀보세요.' })); return; }
-  const p = bag[Math.floor(Math.random() * bag.length)], st = voteStats(p);
+  if (!bag.length) { box.replaceChildren(el('div', { className: 'sec-sub', textContent: '조건에 맞는 식당이 없습니다. 반경을 넓히거나 어제 간 곳 제외를 꺼보세요.' })); return; }
+  // 날씨 맞춤 가중치 랜덤 선택
+  let picked = bag[Math.floor(Math.random() * bag.length)];
+  if ($('wxBoost') && $('wxBoost').checked && weatherInfo) {
+    const origin = lab ? [lab.lat, lab.lng] : null;
+    const weights = bag.map(p => {
+      let w = 1;
+      const txt = `${p.name} ${p.memo || ''} ${cuisineOf(p)}`;
+      const dist = origin ? meters(origin, [p.lat, p.lng]) : 500;
+      if (weatherInfo.kind === 'rain' || weatherInfo.kind === 'snow') {
+        if (dist <= 500) w *= 2.5;
+        if (/국밥|칼국수|짬뽕|우동|라멘|찌개|순대|전골|부대찌개|수제비|뚝배기/.test(txt)) w *= 2.2;
+      } else if (weatherInfo.kind === 'cold') {
+        if (/국밥|찌개|라멘|우동|순대|칼국수|곰탕|설렁탕|해장국|전골|뚝배기|삼계탕/.test(txt)) w *= 2.6;
+      } else if (weatherInfo.kind === 'hot') {
+        if (/냉면|밀면|소바|초밥|스시|샌드위치|샐러드|회덮밥|카페/.test(txt)) w *= 2.6;
+      }
+      return w;
+    });
+    const sumW = weights.reduce((a, b) => a + b, 0);
+    let r = Math.random() * sumW;
+    for (let i = 0; i < bag.length; i++) { r -= weights[i]; if (r <= 0) { picked = bag[i]; break; } }
+  }
+  const p = picked, st = voteStats(p);
   const dist = lab ? Math.round(meters([lab.lat, lab.lng], [p.lat, p.lng])) : null;
   const distTxt = dist != null ? (dist >= 1000 ? `${num(dist / 1000, 1)} km` : `${num(dist)} m`) : '';
   const nodes = [
@@ -980,16 +1146,100 @@ function runJmc() {
   if (p.memo) nodes.push(el('div', { style: 'margin-top:6px;font-size:13px', textContent: p.memo }));
   nodes.push(el('div', { className: 'jmc-actions' },
     el('button', { type: 'button', textContent: '상세 · 댓글', onclick: () => openDetail(p.id) }),
+    el('button', { type: 'button', textContent: '✓ 오늘 여기 감', onclick: () => markAteToday(p.id, p.name) }),
     el('button', { type: 'button', textContent: '다시 뽑기', onclick: runJmc })
   ));
   box.replaceChildren(...nodes);
   selectedId = p.id; flyTo(mx(p.lng), my(p.lat), 16); paint();
 }
 
+// 오늘의 점심 투표 (개인별 후보 올려서 실시간 투표)
+function renderPoll() {
+  $('pollDateLabel').textContent = formatKoDate(todayKey());
+  $('pollBadge').textContent = dailyPolls.length ? `(${dailyPolls.length})` : '';
+  $('placeDatalist').replaceChildren(...allPlaces.map(p => el('option', { value: p.name })));
+  if (!dailyPolls.length) {
+    $('pollList').replaceChildren(el('div', { className: 'poll-card sec-sub', textContent: '오늘 올라온 후보가 아직 없습니다. 위에서 먹고 싶은 식당을 첫 후보로 올려보세요!' }));
+    return;
+  }
+  const sorted = [...dailyPolls].sort((a, b) => (b.voters || []).length - (a.voters || []).length);
+  const maxV = Math.max(1, ...sorted.map(x => (x.voters || []).length));
+  const myNick = (localState.nick || '').trim();
+  $('pollList').replaceChildren(...sorted.map((item, idx) => {
+    const voters = Array.isArray(item.voters) ? item.voters : [];
+    const voted = myNick && voters.includes(myNick);
+    const acts = el('div', { className: 'vote-bar' },
+      el('button', {
+        type: 'button', className: 'like-chip num' + (voted ? ' on-like' : ''),
+        textContent: `🗳️ ${voters.length}표`,
+        onclick: () => togglePollVote(item)
+      })
+    );
+    if (item.place_id) {
+      acts.append(el('button', { type: 'button', className: 'bal-log-edit', textContent: '확정', title: '오늘 여기서 먹음으로 기록', onclick: () => markAteToday(item.place_id, item.place_name) }));
+    }
+    if (isMaster()) {
+      acts.append(el('button', { type: 'button', className: 'cmt-del', textContent: '삭제', onclick: () => deletePoll(item) }));
+    }
+    return el('div', { className: 'poll-card' },
+      el('div', { className: 'poll-top' },
+        el('span', { className: 'poll-name', textContent: `${idx === 0 && voters.length > 0 ? '👑 ' : ''}${item.place_name}` }),
+        acts
+      ),
+      el('div', { className: 'poll-bar' }, el('div', { className: 'poll-fill', style: `width:${Math.round(voters.length / maxV * 100)}%` })),
+      el('div', { className: 'poll-voters', textContent: voters.length ? `투표: ${voters.join(', ')}` : `제안: ${item.author}` })
+    );
+  }));
+}
+
+async function addPollCandidate() {
+  const nick = (localState.nick || '').trim();
+  if (!nick) { toast('후보를 올리려면 닉네임을 먼저 설정하세요!'); $('nickBar').hidden = false; $('nickInput').focus(); return; }
+  const name = $('pollInput').value.trim(); if (!name) return;
+  if (dailyPolls.some(x => x.place_name === name)) { toast('이미 오늘 후보에 올라와 있습니다!'); return; }
+  const match = allPlaces.find(p => p.name === name);
+  const row = { poll_date: todayKey(), place_id: match ? match.id : null, place_name: name, author: nick, voters: [nick] };
+  $('pollInput').value = '';
+  if (USE_SB) {
+    try {
+      const saved = await sbFetch('daily_polls', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify(row) });
+      dailyPolls.unshift((saved && saved[0]) || { ...row, id: Date.now() });
+    } catch { toast('투표 저장 실패 (daily_polls SQL 실행 필요)'); return; }
+  } else {
+    dailyPolls.unshift({ ...row, id: Date.now() });
+  }
+  renderPoll();
+  toast(`"${name}" 오늘 후보로 등록됨!`);
+}
+
+async function togglePollVote(item) {
+  const nick = (localState.nick || '').trim();
+  if (!nick) { toast('투표하려면 닉네임을 먼저 설정하세요!'); $('nickBar').hidden = false; $('nickInput').focus(); return; }
+  const voters = Array.isArray(item.voters) ? [...item.voters] : [];
+  const idx = voters.indexOf(nick);
+  if (idx >= 0) voters.splice(idx, 1); else voters.push(nick);
+  item.voters = voters;
+  if (USE_SB && item.id != null) {
+    try { await sbFetch(`daily_polls?id=eq.${encodeURIComponent(item.id)}`, { method: 'PATCH', body: JSON.stringify({ voters }) }); }
+    catch { toast('투표 반영 실패'); }
+  }
+  renderPoll();
+}
+
+async function deletePoll(item) {
+  if (!isMaster()) return;
+  if (USE_SB && item.id != null) {
+    try { await sbFetch(`daily_polls?id=eq.${encodeURIComponent(item.id)}`, { method: 'DELETE' }); } catch {}
+  }
+  dailyPolls = dailyPolls.filter(x => x.id !== item.id);
+  renderPoll();
+}
+
 function openDetail(id) {
   const p = allPlaces.find(x => x.id === id); if (!p) return;
   detailId = id; selectedId = id; detailTab = 'cmt';
-  $('mainView').hidden = true; $('addView').hidden = true; $('detailView').hidden = false;
+  $('mainView').hidden = true; $('pollView').hidden = true; $('addView').hidden = true; $('detailView').hidden = false;
+  if (innerWidth <= 760) setSheetState('half');
   flyTo(mx(p.lng), my(p.lat), 16);
   renderDetail();
 }
@@ -1080,8 +1330,11 @@ async function deletePlace(id) {
 }
 function closeSubView() {
   detailId = null; pendingCoord = null;
-  $('detailView').hidden = true; $('addView').hidden = true; $('mainView').hidden = false;
-  renderMain(); paint();
+  $('detailView').hidden = true; $('addView').hidden = true;
+  $('mainView').hidden = hudTab !== 'main';
+  $('pollView').hidden = hudTab !== 'poll';
+  if (hudTab === 'main') renderMain(); else renderPoll();
+  paint();
 }
 
 async function syncPlaceBalance(p, amount, who, dateStr) {
@@ -1412,13 +1665,23 @@ function zoom(d, x, y) {
 }
 function setPinMode(on) { pinMode = on; $('pinBanner').hidden = !on; $('map').style.cursor = on ? 'crosshair' : 'grab'; }
 
-let drag;
+// 지도 터치 핀치 줌 (두 손가락 확대/축소) + 한 손가락 드래그 + 핀 클릭
+const activePtrs = new Map();
+let drag, pinchDist = 0;
 $('map').onwheel = e => { e.preventDefault(); zoom(-Math.sign(e.deltaY) * .5, e.offsetX, e.offsetY); };
 $('map').onpointerdown = e => {
   if (flyAnim) { cancelAnimationFrame(flyAnim); flyAnim = 0; }
   e.target.setPointerCapture(e.pointerId);
-  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
-  if (!pinMode) $('map').style.cursor = 'grabbing';
+  activePtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (activePtrs.size === 1) {
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
+    pinchDist = 0;
+    if (!pinMode) $('map').style.cursor = 'grabbing';
+  } else if (activePtrs.size === 2) {
+    drag = null;
+    const [a, b] = [...activePtrs.values()];
+    pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+  }
 };
 function findHit(px, py) {
   return pinHits.slice().reverse().find(h =>
@@ -1428,6 +1691,18 @@ function findHit(px, py) {
 }
 $('map').onpointermove = e => {
   if (!view) return;
+  if (activePtrs.has(e.pointerId)) activePtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (activePtrs.size === 2) {
+    const [a, b] = [...activePtrs.values()];
+    const curDist = Math.hypot(a.x - b.x, a.y - b.y);
+    if (pinchDist > 10 && curDist > 10) {
+      const rect = $('map').getBoundingClientRect();
+      const midX = (a.x + b.x) / 2 - rect.left, midY = (a.y + b.y) / 2 - rect.top;
+      zoom(Math.log2(curDist / pinchDist), midX, midY);
+    }
+    pinchDist = curDist;
+    return;
+  }
   if (drag && e.pointerId === drag.id) {
     if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 4) drag.moved = true;
     if (!drag.moved) return;
@@ -1444,6 +1719,8 @@ $('map').onpointermove = e => {
 };
 $('map').onpointerleave = () => { if (hoveredId) { hoveredId = null; paint(); } };
 $('map').onpointerup = $('map').onpointercancel = e => {
+  activePtrs.delete(e.pointerId);
+  if (activePtrs.size < 2) pinchDist = 0;
   if (!drag || e.pointerId !== drag.id) return;
   const wasClick = !drag.moved && e.type === 'pointerup';
   drag = null; $('map').style.cursor = pinMode ? 'crosshair' : 'grab';
@@ -1454,7 +1731,8 @@ $('map').onpointerup = $('map').onpointercancel = e => {
       const lat = invLat(view.y + (py - cy) / S), lng = invLng(view.x + (px - cx) / S);
       pendingCoord = [lat, lng];
       setPinMode(false);
-      $('mainView').hidden = true; $('detailView').hidden = true; $('addView').hidden = false;
+      $('mainView').hidden = true; $('pollView').hidden = true; $('detailView').hidden = true; $('addView').hidden = false;
+      if (innerWidth <= 760) setSheetState('half');
       $('newCoordText').textContent = `선택 위치: ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
       $('newName').focus();
     } else {
@@ -1465,6 +1743,41 @@ $('map').onpointerup = $('map').onpointercancel = e => {
       }
     }
   }
+};
+
+// 모바일 바텀시트 드래그 (지도 전체보기 peek <-> half <-> full)
+let sheetState = 'half', sheetDrag = null;
+function setSheetState(st) {
+  sheetState = st;
+  const h = $('hud');
+  h.style.height = '';
+  h.classList.remove('sheet-peek', 'sheet-half', 'sheet-full');
+  h.classList.add('sheet-' + st);
+}
+$('sheetDragZone').onpointerdown = e => {
+  if (innerWidth > 760 || e.target.closest('button')) return;
+  e.currentTarget.setPointerCapture(e.pointerId);
+  sheetDrag = { id: e.pointerId, startY: e.clientY, startH: $('hud').getBoundingClientRect().height, moved: false };
+  $('hud').classList.add('dragging');
+};
+$('sheetDragZone').onpointermove = e => {
+  if (!sheetDrag || e.pointerId !== sheetDrag.id) return;
+  const dy = sheetDrag.startY - e.clientY;
+  if (Math.abs(dy) > 4) sheetDrag.moved = true;
+  const nextH = Math.max(68, Math.min(innerHeight * 0.88, sheetDrag.startH + dy));
+  $('hud').style.height = nextH + 'px';
+};
+$('sheetDragZone').onpointerup = $('sheetDragZone').onpointercancel = e => {
+  if (!sheetDrag || e.pointerId !== sheetDrag.id) return;
+  const wasTap = !sheetDrag.moved;
+  sheetDrag = null;
+  $('hud').classList.remove('dragging');
+  if (wasTap) {
+    setSheetState(sheetState === 'peek' ? 'half' : sheetState === 'half' ? 'peek' : 'half');
+    return;
+  }
+  const ratio = $('hud').getBoundingClientRect().height / innerHeight;
+  setSheetState(ratio < 0.25 ? 'peek' : ratio > 0.66 ? 'full' : 'half');
 };
 
 // 카카오 JavaScript SDK 동적 로드 및 키워드 검색
@@ -1530,7 +1843,8 @@ async function runKakaoPlaceSearch() {
 
 function openAddView() {
   detailId = null; pendingCoord = null;
-  $('mainView').hidden = true; $('detailView').hidden = true; $('addView').hidden = false;
+  $('mainView').hidden = true; $('pollView').hidden = true; $('detailView').hidden = true; $('addView').hidden = false;
+  if (innerWidth <= 760 && sheetState === 'peek') setSheetState('half');
   $('kakaoResults').hidden = true; $('kakaoSearchInput').value = '';
   $('newName').value = ''; $('newMemo').value = '';
   $('newCoordText').textContent = '위치를 검색하거나 지도에서 찍어주세요.';
@@ -1569,8 +1883,16 @@ $('ledgerBtn').onclick = () => { renderLedger(); $('ledgerModal').hidden = false
 $('ledgerCloseBtn').onclick = () => { $('ledgerModal').hidden = true; };
 $('ledgerResetAllBtn').onclick = () => resetBalanceLogs(null);
 $('ledgerModal').onclick = e => { if (e.target === $('ledgerModal')) $('ledgerModal').hidden = true; };
-$('jmcPool').onchange = $('jmcCuisine').onchange = $('jmcRadius').onchange = renderMain;
+$('jmcPool').onchange = $('jmcCuisine').onchange = $('jmcRadius').onchange = $('skipRecent').onchange = renderMain;
 $('jmcGo').onclick = runJmc;
+for (const b of $('hudTabs').querySelectorAll('.hud-tab')) b.onclick = () => {
+  hudTab = b.dataset.htab; detailId = null;
+  for (const o of $('hudTabs').children) o.setAttribute('aria-pressed', o === b ? 'true' : 'false');
+  closeSubView();
+};
+$('pollAddBtn').onclick = addPollCandidate;
+$('pollInput').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addPollCandidate(); } };
+$('ateTodayBtn').onclick = () => { const p = allPlaces.find(x => x.id === detailId); if (p) markAteToday(p.id, p.name); };
 $('searchInput').oninput = renderMain;
 for (const b of $('catChips').querySelectorAll('.filter-chip')) b.onclick = () => {
   for (const o of $('catChips').children) o.setAttribute('aria-pressed', o === b);
