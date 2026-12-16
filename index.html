@@ -321,6 +321,25 @@ button.pill.accent:hover { background: #1d4ed8; }
 .place-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; }
 .place-meta { font-size: 12px; color: var(--ink2); margin-top: 2px; }
 .place-memo { font-size: 12px; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+.place-menus { font-size: 12px; font-weight: 600; color: #0f766e; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 3px; }
+.menu-box { margin: 10px 0 12px; }
+.menu-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 7px; }
+.menu-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  background: rgba(13, 148, 136, 0.10); color: #0f766e; border: 1px solid rgba(13, 148, 136, 0.22);
+}
+.menu-chip button {
+  border: 0; background: transparent; color: inherit; opacity: .65;
+  font-size: 13px; line-height: 1; padding: 0; cursor: pointer;
+}
+.menu-chip button:hover { opacity: 1; }
+.menu-add-row { display: flex; gap: 6px; }
+.menu-add-row input {
+  flex: 1; min-width: 0; border: 1px solid var(--line); background: #fff; border-radius: 9px;
+  padding: 6px 10px; font: inherit; font-size: 12.5px; outline: none;
+}
+.menu-add-row input:focus { border-color: var(--s1); }
 
 .tag-pill { display: inline-flex; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; flex-shrink: 0; }
 .tag-fav { background: rgba(225, 29, 72, 0.11); color: #e11d48; }
@@ -598,7 +617,7 @@ button.pill.accent:hover { background: #1d4ed8; }
             <h3 class="sec-title">빅슐랭 랭킹</h3>
             <span class="sec-sub">호감도 · 거리 종합</span>
           </div>
-          <input type="text" id="searchInput" class="search-input" placeholder="식당 이름 또는 메모 검색">
+          <input type="text" id="searchInput" class="search-input" placeholder="식당 이름 · 메뉴(예: 김찌) · 메모 검색">
           <div class="chip-bar" id="catChips">
             <button type="button" class="filter-chip" data-cat="lunch" aria-pressed="true">🍽️ 점심</button>
             <button type="button" class="filter-chip" data-cat="fav" aria-pressed="false">❤️ 맛집</button>
@@ -659,6 +678,17 @@ button.pill.accent:hover { background: #1d4ed8; }
         </div>
         <button type="button" id="ateTodayBtn" class="ate-btn">✓ 오늘 여기서 먹음 (내일 점메추 제외)</button>
         <div id="detailMemo" class="memo-card" hidden></div>
+        <div class="menu-box">
+          <div class="sec-head" style="margin-bottom:6px">
+            <h3 class="sec-title">🍽️ 대표 메뉴</h3>
+            <span class="sec-sub">쉼표로 여러 개 입력 가능</span>
+          </div>
+          <div id="detailMenus" class="menu-tags"></div>
+          <div class="menu-add-row">
+            <input type="text" id="menuInput" placeholder="예: 김찌, 삼겹살, 짜글이">
+            <button type="button" class="soft-btn" id="menuAddBtn" style="padding:5px 11px;font-size:12px">+ 추가</button>
+          </div>
+        </div>
 
         <div class="sec">
           <div class="sec-head" style="align-items:center">
@@ -711,6 +741,7 @@ button.pill.accent:hover { background: #1d4ed8; }
               <option value="기타">기타</option>
             </select>
           </div>
+          <input type="text" id="newMenus" placeholder="대표 메뉴 (예: 김찌, 삼겹살, 짜글이)">
           <textarea id="newMemo" placeholder="추천 메뉴, 웨이팅, 가격대 등 한줄평"></textarea>
           <div class="sec-sub num" id="newCoordText">위치를 검색하거나 지도에서 찍어주세요.</div>
           <button type="button" class="primary-btn" id="newSubmit">등록하기</button>
@@ -825,7 +856,10 @@ function formatKoDate(ymdStr) {
   return `${ymdStr} ${DOW_KO[new Date(y, m - 1, d).getDay()]}`;
 }
 
-let lab = null, allPlaces = [], commentsMap = {}, balanceLogs = [], dailyPolls = [], recentVisits = [], weatherInfo = null, hasCuisineCol = false, activeCat = 'lunch', hudTab = 'main', selectedId = null, detailId = null, detailTab = 'cmt', pinMode = false, pendingCoord = null;
+let lab = null, allPlaces = [], commentsMap = {}, balanceLogs = [], dailyPolls = [], recentVisits = [], weatherInfo = null, hasCuisineCol = false, hasMenusCol = false, activeCat = 'lunch', hudTab = 'main', selectedId = null, detailId = null, detailTab = 'cmt', pinMode = false, pendingCoord = null;
+function menuListOf(p) {
+  return String(p && p.menus || '').split(/[,·/]+/).map(s => s.trim()).filter(Boolean);
+}
 
 function el(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
 let toastTimer;
@@ -877,6 +911,7 @@ async function loadData() {
       ]);
       allPlaces = (rows || []).map(p => ({ ...p, likes: p.likes || 0, dislikes: p.dislikes || 0 }));
       hasCuisineCol = !!(rows && rows.length && 'cuisine' in rows[0]);
+      hasMenusCol = !!(rows && rows.length && 'menus' in rows[0]);
       commentsMap = {};
       for (const c of (cmts || [])) (commentsMap[c.place_id] ||= []).push(c);
       balanceLogs = blogs || [];
@@ -1013,7 +1048,7 @@ function renderMain() {
     else if (GRADE_CATS.has(activeCat) && st.grade !== activeCat) return false;
     else if (ROLE_CATS.has(activeCat) && st.role !== activeCat) return false;
     if (activeCat !== 'cafe' && cuFilter !== 'all' && cuisineOf(x) !== cuFilter) return false;
-    if (q && !x.name.toLowerCase().includes(q) && !(x.memo || '').toLowerCase().includes(q) && !cuisineOf(x).includes(q)) return false;
+    if (q && !x.name.toLowerCase().includes(q) && !(x.memo || '').toLowerCase().includes(q) && !cuisineOf(x).includes(q) && !(x.menus || '').toLowerCase().includes(q)) return false;
     return true;
   });
   const sorted = rankPlaces(filtered);
@@ -1034,6 +1069,8 @@ function renderMain() {
       el('div', { className: 'place-row-title', textContent: x.name, title: x.name })
     );
     if (badges.length) info.append(el('div', { className: 'place-badges' }, ...badges));
+    const ms = menuListOf(x);
+    if (ms.length) info.append(el('div', { className: 'place-menus', textContent: '🍽️ ' + ms.join(' · ') }));
     info.append(el('div', { className: 'place-meta num', textContent: metaParts }));
     if (st.total > 0) {
       const pct = Math.round(st.ratio * 100);
@@ -1120,7 +1157,7 @@ function runJmc() {
     const origin = lab ? [lab.lat, lab.lng] : null;
     const weights = bag.map(p => {
       let w = 1;
-      const txt = `${p.name} ${p.memo || ''} ${cuisineOf(p)}`;
+      const txt = `${p.name} ${p.memo || ''} ${p.menus || ''} ${cuisineOf(p)}`;
       const dist = origin ? meters(origin, [p.lat, p.lng]) : 500;
       if (weatherInfo.kind === 'rain' || weatherInfo.kind === 'snow') {
         if (dist <= 500) w *= 2.5;
@@ -1273,6 +1310,12 @@ function renderDetail() {
   $('linkNaver').href = `https://map.naver.com/p/search/${encodeURIComponent(p.name)}`;
   $('linkGoogle').href = `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
   $('detailMemo').hidden = !p.memo; $('detailMemo').textContent = p.memo || '';
+  const mList = menuListOf(p);
+  if (!mList.length) $('detailMenus').replaceChildren(el('span', { className: 'sec-sub', textContent: '등록된 대표 메뉴가 없습니다.' }));
+  else $('detailMenus').replaceChildren(...mList.map(m => el('span', { className: 'menu-chip' },
+    document.createTextNode(m),
+    el('button', { type: 'button', textContent: '×', title: '메뉴 삭제', onclick: () => removeMenuTag(p, m) })
+  )));
   const cmts = commentsMap[p.id] || [];
   const pLogs = balanceLogs.filter(l => l.place_id === p.id);
   $('cmtCount').textContent = detailTab === 'bal' ? `${pLogs.length}건` : `${cmts.length}개`;
@@ -1537,6 +1580,31 @@ async function submitComment() {
   renderDetail();
 }
 
+async function savePlaceMenus(p, nextList) {
+  const joined = nextList.join(', ');
+  p.menus = joined;
+  if (USE_SB && hasMenusCol) {
+    try { await sbFetch(`places?id=eq.${encodeURIComponent(p.id)}`, { method: 'PATCH', body: JSON.stringify({ menus: joined }) }); }
+    catch { toast('메뉴 저장 실패 (menus 컬럼 추가 확인 필요)'); }
+  } else {
+    saveLocal();
+  }
+  renderDetail();
+}
+function addMenuTags() {
+  const p = allPlaces.find(x => x.id === detailId); if (!p) return;
+  const incoming = ($('menuInput').value || '').split(/[,·/]+/).map(s => s.trim()).filter(Boolean);
+  if (!incoming.length) return;
+  const cur = menuListOf(p);
+  for (const m of incoming) if (!cur.includes(m)) cur.push(m);
+  $('menuInput').value = '';
+  savePlaceMenus(p, cur);
+  toast('대표 메뉴가 추가되었습니다.');
+}
+function removeMenuTag(p, target) {
+  savePlaceMenus(p, menuListOf(p).filter(m => m !== target));
+}
+
 async function submitNewPlace() {
   const name = $('newName').value.trim();
   if (!name) { toast('식당 이름을 입력해 주세요.'); return; }
@@ -1544,6 +1612,7 @@ async function submitNewPlace() {
   const author = currentNick();
   const catVal = $('newCat').value;
   const cuVal = $('newCuisine').value || detectCuisine('', name, $('newMemo').value.trim(), catVal);
+  const menusVal = ($('newMenus').value || '').split(/[,·/]+/).map(s => s.trim()).filter(Boolean).join(', ');
   const item = {
     id: 'p_' + Date.now().toString(36),
     name, category: catVal,
@@ -1551,15 +1620,16 @@ async function submitNewPlace() {
     memo: $('newMemo').value.trim(), likes: 0, dislikes: 0, author
   };
   if (hasCuisineCol || !USE_SB) item.cuisine = cuVal;
-  allPlaces.unshift({ ...item, cuisine: cuVal });
+  if (hasMenusCol || !USE_SB) item.menus = menusVal;
+  allPlaces.unshift({ ...item, cuisine: cuVal, menus: menusVal });
   if (USE_SB) {
     try { await sbFetch('places', { method: 'POST', body: JSON.stringify(item) }); }
     catch { toast('DB 저장 실패 — 로컬에만 임시 반영됩니다.'); }
   } else {
-    localState.added.unshift({ ...item, cuisine: cuVal });
+    localState.added.unshift({ ...item, cuisine: cuVal, menus: menusVal });
   }
   saveLocal();
-  $('newName').value = ''; $('newMemo').value = ''; $('newCuisine').value = '';
+  $('newName').value = ''; $('newMemo').value = ''; $('newCuisine').value = ''; $('newMenus').value = '';
   openDetail(item.id);
   toast(`"${name}" 등록 완료!`);
 }
@@ -1893,6 +1963,8 @@ for (const b of $('hudTabs').querySelectorAll('.hud-tab')) b.onclick = () => {
 $('pollAddBtn').onclick = addPollCandidate;
 $('pollInput').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addPollCandidate(); } };
 $('ateTodayBtn').onclick = () => { const p = allPlaces.find(x => x.id === detailId); if (p) markAteToday(p.id, p.name); };
+$('menuAddBtn').onclick = addMenuTags;
+$('menuInput').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addMenuTags(); } };
 $('searchInput').oninput = renderMain;
 for (const b of $('catChips').querySelectorAll('.filter-chip')) b.onclick = () => {
   for (const o of $('catChips').children) o.setAttribute('aria-pressed', o === b);
