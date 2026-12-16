@@ -362,7 +362,7 @@ button.pill.accent:hover { background: #1d4ed8; }
                 <option value="wish">📌 가볼곳</option>
               </select>
             </div>
-            <div class="field"><label for="jmcRadius">연구실 반경</label>
+            <div class="field"><label for="jmcRadius">제5공학관 반경</label>
               <select id="jmcRadius">
                 <option value="500">500 m 이내</option>
                 <option value="1000" selected>1 km 이내</option>
@@ -453,7 +453,7 @@ button.pill.accent:hover { background: #1d4ed8; }
   <div class="map-controls">
     <button type="button" class="icon-btn" id="zin" aria-label="확대">+</button>
     <button type="button" class="icon-btn" id="zout" aria-label="축소">−</button>
-    <button type="button" class="icon-btn small-txt" id="zfit" aria-label="전체 보기">전체</button>
+    <button type="button" class="icon-btn small-txt" id="zfit" aria-label="연구실 위치로 이동" title="충북대 제5공학관으로 이동">랩</button>
   </div>
   <span id="credit">© OpenStreetMap contributors</span>
 </div>
@@ -533,7 +533,7 @@ async function loadData() {
     const r = await fetch('data/places.json');
     if (r.ok) seed = await r.json();
   } catch {}
-  lab = seed.lab || { name: '빅데이터 랩', lat: 37.5665, lng: 126.9780 };
+  lab = seed.lab || { name: '충북대 제5공학관', lat: 36.624077, lng: 127.45808 };
 
   if (USE_SB) {
     $('syncDot').className = 'mode-dot';
@@ -689,7 +689,7 @@ function renderDetail() {
   $('detailLikeBtn').className = 'like-chip num' + (liked ? ' on' : '');
   $('detailTag').textContent = ti.label; $('detailTag').className = 'tag-pill ' + ti.cls;
   const dist = lab ? Math.round(meters([lab.lat, lab.lng], [p.lat, p.lng])) : null;
-  $('detailDist').textContent = dist != null ? `연구실에서 ${dist >= 1000 ? num(dist / 1000, 1) + ' km' : num(dist) + ' m'}` : '';
+  $('detailDist').textContent = dist != null ? `제5공학관에서 ${dist >= 1000 ? num(dist / 1000, 1) + ' km' : num(dist) + ' m'}` : '';
   $('linkNaver').href = `https://map.naver.com/p/search/${encodeURIComponent(p.name)}`;
   $('linkGoogle').href = `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
   $('detailMemo').hidden = !p.memo; $('detailMemo').textContent = p.memo || '';
@@ -754,12 +754,8 @@ let view, queued, flyAnim;
 
 function mapOffsetX() { return innerWidth > 760 && !$('app').hidden && !$('app').classList.contains('collapsed') ? 200 : 0; }
 function fit() {
-  const pts = allPlaces.length ? allPlaces.map(p => [p.lat, p.lng]) : (lab ? [[lab.lat, lab.lng]] : [[37.5665, 126.978]]);
-  const xs = pts.map(p => mx(p[1])), ys = pts.map(p => my(p[0])), m = $('map');
-  const [a, b, c, d] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  const uw = Math.max(260, (m.clientWidth || innerWidth) - mapOffsetX() * 2), uh = Math.max(240, m.clientHeight || innerHeight);
-  const z = pts.length === 1 ? 15 : Math.log2(Math.min(uw / Math.max(b - a, 1e-5), uh / Math.max(d - c, 1e-5)) / 256) - .4;
-  return { x: (a + b) / 2, y: (c + d) / 2, z: Math.max(11, Math.min(16, z)) };
+  if (lab) return { x: mx(lab.lng), y: my(lab.lat), z: 15.5 };
+  return { x: mx(127.45808), y: my(36.624077), z: 15.5 };
 }
 function flyTo(tx, ty, tz) {
   if (flyAnim) cancelAnimationFrame(flyAnim);
@@ -796,8 +792,16 @@ function paintNow() {
   const taken = [];
   if (lab) {
     const lx = X(mx(lab.lng)), ly = Y(my(lab.lat));
-    g.beginPath(); g.arc(lx, ly, 7, 0, 7); g.fillStyle = '#2563eb'; g.fill();
+    g.beginPath(); g.arc(lx, ly, 15, 0, 7); g.fillStyle = 'rgba(37, 99, 235, 0.16)'; g.fill();
+    g.beginPath(); g.arc(lx, ly, 7.5, 0, 7); g.fillStyle = '#2563eb'; g.fill();
     g.lineWidth = 2.5; g.strokeStyle = '#fff'; g.stroke();
+    const lLabel = lab.name || '충북대 제5공학관', ltw = g.measureText(lLabel).width;
+    const lbx = lx + 11, lby = ly - 11, lbw = ltw + 14, lbh = 22;
+    taken.push([lbx, lby, lbx + lbw, lby + lbh]);
+    g.fillStyle = '#2563eb'; g.beginPath();
+    if (g.roundRect) g.roundRect(lbx, lby, lbw, lbh, 7); else g.rect(lbx, lby, lbw, lbh);
+    g.fill();
+    g.fillStyle = '#fff'; g.fillText(lLabel, lbx + 7, ly + .5);
   }
   for (const p of allPlaces) {
     const x = X(mx(p.lng)), y = Y(my(p.lat));
