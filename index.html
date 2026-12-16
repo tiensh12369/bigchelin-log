@@ -320,6 +320,7 @@ button.pill.accent:hover { background: #1d4ed8; }
 .tag-cafe { background: rgba(146, 64, 14, 0.12); color: #92400e; }
 .tag-wish { background: rgba(124, 58, 237, 0.11); color: #7c3aed; }
 .tag-ban { background: rgba(100, 116, 139, 0.14); color: #475569; }
+.tag-cuisine { background: #f1f5f9; color: #334155; border: 1px solid rgba(15, 23, 42, 0.08); }
 
 .vote-bar { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .like-chip {
@@ -484,21 +485,31 @@ button.pill.accent:hover { background: #1d4ed8; }
             <h3 class="sec-title">오늘의 메뉴 추천</h3>
             <span class="sec-sub num" id="jmcPoolInfo"></span>
           </div>
-          <div class="filter-grid">
+          <div class="filter-grid" style="grid-template-columns:1fr 1fr 1fr">
             <div class="field"><label for="jmcPool">추천 대상</label>
               <select id="jmcPool">
-                <option value="lunch">🍽️ 점메추 (점심 식당)</option>
+                <option value="lunch">🍽️ 점메추</option>
                 <option value="fav">❤️ 맛집만</option>
-                <option value="lab">🧪 저메추 (연구실밥)</option>
+                <option value="lab">🧪 연구실밥</option>
                 <option value="party">🍻 회식장소</option>
                 <option value="cafe">☕ 카페</option>
               </select>
             </div>
-            <div class="field"><label for="jmcRadius">제5공학관 반경</label>
+            <div class="field"><label for="jmcCuisine">음식 종류</label>
+              <select id="jmcCuisine">
+                <option value="all">전체</option>
+                <option value="한식">한식</option>
+                <option value="중식">중식</option>
+                <option value="일식">일식</option>
+                <option value="양식">양식</option>
+                <option value="기타">기타</option>
+              </select>
+            </div>
+            <div class="field"><label for="jmcRadius">반경</label>
               <select id="jmcRadius">
-                <option value="500">500 m 이내</option>
-                <option value="1000" selected>1 km 이내</option>
-                <option value="2000">2 km 이내</option>
+                <option value="500">500 m</option>
+                <option value="1000" selected>1 km</option>
+                <option value="2000">2 km</option>
                 <option value="all">전체</option>
               </select>
             </div>
@@ -595,11 +606,21 @@ button.pill.accent:hover { background: #1d4ed8; }
           <button type="button" class="soft-btn" id="pickOnMapBtn">📍 또는 지도에서 위치 직접 찍기</button>
           <hr style="border:0;border-top:1px solid var(--line);margin:2px 0">
           <input type="text" id="newName" placeholder="식당 이름 (필수)">
-          <select id="newCat">
-            <option value="none">없음 (일반 식당)</option>
-            <option value="lab">🧪 연구실밥</option>
-            <option value="party">🍻 회식</option>
-          </select>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <select id="newCat">
+              <option value="none">없음 (일반 식당)</option>
+              <option value="lab">🧪 연구실밥</option>
+              <option value="party">🍻 회식</option>
+            </select>
+            <select id="newCuisine">
+              <option value="">음식 종류 (자동)</option>
+              <option value="한식">한식</option>
+              <option value="중식">중식</option>
+              <option value="일식">일식</option>
+              <option value="양식">양식</option>
+              <option value="기타">기타</option>
+            </select>
+          </div>
           <textarea id="newMemo" placeholder="추천 메뉴, 웨이팅, 가격대 등 한줄평"></textarea>
           <div class="sec-sub num" id="newCoordText">위치를 검색하거나 지도에서 찍어주세요.</div>
           <button type="button" class="primary-btn" id="newSubmit">등록하기</button>
@@ -660,10 +681,25 @@ function voteStats(p) {
   const pinKey = role !== 'none' ? role : (grade || 'ok');
   return { likes, dislikes, total, ratio, role, grade, pinKey };
 }
-function badgeNodes(st) {
+function detectCuisine(catText = '', name = '', memo = '', role = 'none') {
+  if (role === 'cafe') return '';
+  const src = `${catText} ${name} ${memo}`;
+  if (/중식|중국|짜장|짬뽕|마라|탕수육|양꼬치|딤섬|훠궈|중화/.test(src)) return '중식';
+  if (/일식|초밥|스시|라멘|돈까스|돈가스|우동|소바|카츠|이자카야|회덮밥|텐동|규동|오마카세|야키토리|멘야/.test(src)) return '일식';
+  if (/양식|이탈리안|파스타|피자|스테이크|버거|햄버거|샌드위치|브런치|경양식|멕시칸|패스트푸드|맥도날드|버거킹|서브웨이|퀴즈노스|리조또/.test(src)) return '양식';
+  if (/한식|국밥|백반|찌개|갈비|삼겹살|대패|국수|칼국수|냉면|순대|보쌈|족발|설렁탕|곰탕|해장국|분식|김밥|떡볶이|닭갈비|찜닭|감자탕|부대찌개|비빔밥|육개장|추어탕|쌈밥|고기|구이|정식|한정식|삼계탕|뚝배기|전골|두루치기|제육|불고기|곱창|막창|닭발|치킨/.test(src)) return '한식';
+  return '기타';
+}
+function cuisineOf(p) {
+  if (p.category === 'cafe') return '';
+  return p.cuisine || detectCuisine('', p.name || '', p.memo || '', p.category);
+}
+function badgeNodes(st, p) {
   const out = [];
   if (st.role !== 'none' && TAG_INFO[st.role]) out.push(el('span', { className: 'tag-pill ' + TAG_INFO[st.role].cls, textContent: TAG_INFO[st.role].label }));
   if (st.grade && TAG_INFO[st.grade]) out.push(el('span', { className: 'tag-pill ' + TAG_INFO[st.grade].cls, textContent: TAG_INFO[st.grade].label }));
+  const cu = p ? cuisineOf(p) : '';
+  if (cu) out.push(el('span', { className: 'tag-pill tag-cuisine', textContent: cu }));
   return out;
 }
 
@@ -699,7 +735,7 @@ function formatKoDate(ymdStr) {
   return `${ymdStr} ${DOW_KO[new Date(y, m - 1, d).getDay()]}`;
 }
 
-let lab = null, allPlaces = [], commentsMap = {}, balanceLogs = [], activeCat = 'lunch', selectedId = null, detailId = null, detailTab = 'cmt', pinMode = false, pendingCoord = null;
+let lab = null, allPlaces = [], commentsMap = {}, balanceLogs = [], hasCuisineCol = false, activeCat = 'lunch', selectedId = null, detailId = null, detailTab = 'cmt', pinMode = false, pendingCoord = null;
 
 function el(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
 let toastTimer;
@@ -748,6 +784,7 @@ async function loadData() {
         sbFetch('balance_logs?select=*&order=log_date.desc,id.desc').catch(() => [])
       ]);
       allPlaces = (rows || []).map(p => ({ ...p, likes: p.likes || 0, dislikes: p.dislikes || 0 }));
+      hasCuisineCol = !!(rows && rows.length && 'cuisine' in rows[0]);
       commentsMap = {};
       for (const c of (cmts || [])) (commentsMap[c.place_id] ||= []).push(c);
       balanceLogs = blogs || [];
@@ -796,7 +833,7 @@ function rankPlaces(list) {
 }
 
 function poolFilter(list) {
-  const pool = $('jmcPool').value, rad = $('jmcRadius').value, radiusM = rad === 'all' ? Infinity : +rad;
+  const pool = $('jmcPool').value, cuFilter = $('jmcCuisine').value, rad = $('jmcRadius').value, radiusM = rad === 'all' ? Infinity : +rad;
   const origin = lab ? [lab.lat, lab.lng] : null;
   return list.filter(x => {
     const st = voteStats(x);
@@ -806,6 +843,7 @@ function poolFilter(list) {
     if (pool === 'lab' && st.role !== 'lab') return false;
     if (pool === 'party' && st.role !== 'party') return false;
     if (pool === 'cafe' && st.role !== 'cafe') return false;
+    if (pool !== 'cafe' && cuFilter !== 'all' && cuisineOf(x) !== cuFilter) return false;
     if (origin && Number.isFinite(radiusM) && meters(origin, [x.lat, x.lng]) > radiusM) return false;
     return true;
   });
@@ -814,12 +852,14 @@ function poolFilter(list) {
 function renderMain() {
   $('jmcPoolInfo').textContent = `후보 ${poolFilter(allPlaces).length}곳`;
   const q = ($('searchInput').value || '').trim().toLowerCase();
+  const cuFilter = $('jmcCuisine').value;
   const filtered = allPlaces.filter(x => {
     const st = voteStats(x);
     if (activeCat === 'lunch' && (st.role !== 'none' || st.grade === 'ban')) return false;
     else if (GRADE_CATS.has(activeCat) && st.grade !== activeCat) return false;
     else if (ROLE_CATS.has(activeCat) && st.role !== activeCat) return false;
-    if (q && !x.name.toLowerCase().includes(q) && !(x.memo || '').toLowerCase().includes(q)) return false;
+    if (activeCat !== 'cafe' && cuFilter !== 'all' && cuisineOf(x) !== cuFilter) return false;
+    if (q && !x.name.toLowerCase().includes(q) && !(x.memo || '').toLowerCase().includes(q) && !cuisineOf(x).includes(q)) return false;
     return true;
   });
   const sorted = rankPlaces(filtered);
@@ -832,7 +872,7 @@ function renderMain() {
     const distTxt = x.dist != null ? (x.dist >= 1000 ? `${num(x.dist / 1000, 1)} km` : `${num(x.dist)} m`) : '';
     const cmts = (commentsMap[x.id] || []).length;
     const metaParts = [`${Math.round(x.score * 100)}점`, distTxt, cmts ? `댓글 ${cmts}` : ''].filter(Boolean).join(' · ');
-    const titleRow = el('div', { className: 'place-row-title' }, el('span', { className: 'nm', textContent: x.name }), ...badgeNodes(st));
+    const titleRow = el('div', { className: 'place-row-title' }, el('span', { className: 'nm', textContent: x.name }), ...badgeNodes(st, x));
     if (st.role === 'lab' && x.balance != null) {
       titleRow.append(el('span', { className: 'bal-pill num', textContent: `${num(x.balance)}원` }));
     }
@@ -923,7 +963,7 @@ function runJmc() {
   const dist = lab ? Math.round(meters([lab.lat, lab.lng], [p.lat, p.lng])) : null;
   const distTxt = dist != null ? (dist >= 1000 ? `${num(dist / 1000, 1)} km` : `${num(dist)} m`) : '';
   const nodes = [
-    el('div', { className: 'place-row-title', style: 'font-size:16px' }, el('span', { className: 'nm', textContent: p.name }), ...badgeNodes(st)),
+    el('div', { className: 'place-row-title', style: 'font-size:16px' }, el('span', { className: 'nm', textContent: p.name }), ...badgeNodes(st, p)),
     el('div', { className: 'place-meta num', textContent: [distTxt, `👍 ${st.likes} · 👎 ${st.dislikes}`].filter(Boolean).join(' · ') })
   ];
   if (p.memo) nodes.push(el('div', { style: 'margin-top:6px;font-size:13px', textContent: p.memo }));
@@ -950,7 +990,7 @@ function renderDetail() {
   $('detailLikeBtn').className = 'like-chip num' + (myVote === 'like' ? ' on-like' : '');
   $('detailDislikeBtn').textContent = `👎 ${st.dislikes}`;
   $('detailDislikeBtn').className = 'like-chip num' + (myVote === 'dislike' ? ' on-dislike' : '');
-  $('detailBadges').replaceChildren(...badgeNodes(st));
+  $('detailBadges').replaceChildren(...badgeNodes(st, p));
   const dist = lab ? Math.round(meters([lab.lat, lab.lng], [p.lat, p.lng])) : null;
   $('detailDist').textContent = dist != null ? `제5공학관에서 ${dist >= 1000 ? num(dist / 1000, 1) + ' km' : num(dist) + ' m'}` : '';
   const isLab = p.category === 'lab';
@@ -1238,21 +1278,24 @@ async function submitNewPlace() {
   if (!name) { toast('식당 이름을 입력해 주세요.'); return; }
   if (!pendingCoord) { toast('가게를 검색해 선택하거나 지도에서 위치를 찍어주세요.'); return; }
   const author = currentNick();
+  const catVal = $('newCat').value;
+  const cuVal = $('newCuisine').value || detectCuisine('', name, $('newMemo').value.trim(), catVal);
   const item = {
     id: 'p_' + Date.now().toString(36),
-    name, category: $('newCat').value,
+    name, category: catVal,
     lat: +pendingCoord[0].toFixed(6), lng: +pendingCoord[1].toFixed(6),
     memo: $('newMemo').value.trim(), likes: 0, dislikes: 0, author
   };
-  allPlaces.unshift(item);
+  if (hasCuisineCol || !USE_SB) item.cuisine = cuVal;
+  allPlaces.unshift({ ...item, cuisine: cuVal });
   if (USE_SB) {
     try { await sbFetch('places', { method: 'POST', body: JSON.stringify(item) }); }
     catch { toast('DB 저장 실패 — 로컬에만 임시 반영됩니다.'); }
   } else {
-    localState.added.unshift(item);
+    localState.added.unshift({ ...item, cuisine: cuVal });
   }
   saveLocal();
-  $('newName').value = ''; $('newMemo').value = '';
+  $('newName').value = ''; $('newMemo').value = ''; $('newCuisine').value = '';
   openDetail(item.id);
   toast(`"${name}" 등록 완료!`);
 }
@@ -1451,6 +1494,8 @@ async function runKakaoPlaceSearch() {
           pendingCoord = [lat, lng];
           $('newName').value = d.place_name;
           if (!$('newMemo').value.trim()) $('newMemo').value = cat ? `${cat} · ${addr}` : addr;
+          const autoCu = detectCuisine(d.category_name || '', d.place_name || '', '', d.category_group_code === 'CE7' ? 'cafe' : 'none');
+          if (autoCu) $('newCuisine').value = autoCu;
           $('newCoordText').textContent = `선택 완료: ${d.place_name} (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
           box.hidden = true;
           flyTo(mx(lng), my(lat), 16.5);
@@ -1513,7 +1558,7 @@ $('ledgerBtn').onclick = () => { renderLedger(); $('ledgerModal').hidden = false
 $('ledgerCloseBtn').onclick = () => { $('ledgerModal').hidden = true; };
 $('ledgerResetAllBtn').onclick = () => resetBalanceLogs(null);
 $('ledgerModal').onclick = e => { if (e.target === $('ledgerModal')) $('ledgerModal').hidden = true; };
-$('jmcPool').onchange = $('jmcRadius').onchange = renderMain;
+$('jmcPool').onchange = $('jmcCuisine').onchange = $('jmcRadius').onchange = renderMain;
 $('jmcGo').onclick = runJmc;
 $('searchInput').oninput = renderMain;
 for (const b of $('catChips').querySelectorAll('.filter-chip')) b.onclick = () => {

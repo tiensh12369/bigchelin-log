@@ -5,6 +5,7 @@ create table if not exists public.places (
   id text primary key,
   name text not null,
   category text not null default 'fav',
+  cuisine text default '',
   lat double precision not null,
   lng double precision not null,
   memo text default '',
