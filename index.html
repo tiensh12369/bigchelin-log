@@ -887,7 +887,8 @@ async function sbFetch(path, opts = {}) {
   };
   const res = await fetch(url, { ...opts, headers });
   if (!res.ok) throw new Error(`DB 오류 (${res.status})`);
-  return res.status === 204 ? null : res.json();
+  const txt = await res.text();
+  return txt ? JSON.parse(txt) : null;
 }
 
 async function loadData() {
