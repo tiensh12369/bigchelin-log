@@ -583,7 +583,7 @@ async function sbFetch(path, opts = {}) {
 async function loadData() {
   let seed = { lab: null, places: [] };
   try {
-    const r = await fetch('data/places.json');
+    const r = await fetch('data/places.json', { cache: 'no-store' });
     if (r.ok) seed = await r.json();
   } catch {}
   lab = seed.lab || { name: '충북대 제5공학관', lat: 36.624077, lng: 127.45808 };
