@@ -1015,7 +1015,7 @@ async function submitNewPlace() {
 const mx = lng => (lng + 180) / 360, my = lat => { const s = Math.sin(lat * Math.PI / 180); return .5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); };
 const invLng = x => x * 360 - 180, invLat = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180 / Math.PI;
 const imgs = new Map();
-let view, queued, flyAnim, pinHits = [];
+let view, queued, flyAnim, pinHits = [], hoveredId = null;
 
 function mapOffsetX() { return innerWidth > 760 && !$('app').hidden && !$('app').classList.contains('collapsed') ? 200 : 0; }
 function fit() {
@@ -1069,23 +1069,36 @@ function paintNow() {
     g.fill();
     g.fillStyle = '#fff'; g.fillText(lLabel, lbx + 7, ly + .5);
   }
-  for (const p of allPlaces) {
+  const drawOrder = [...allPlaces].sort((a, b) => {
+    const ra = a.id === selectedId ? 2 : a.id === hoveredId ? 1 : 0;
+    const rb = b.id === selectedId ? 2 : b.id === hoveredId ? 1 : 0;
+    return ra - rb;
+  });
+  for (const p of drawOrder) {
     const x = X(mx(p.lng)), y = Y(my(p.lat));
     if (x < -20 || y < -20 || x > w + 20 || y > h + 20) continue;
-    const st = voteStats(p), isSel = selectedId === p.id, ti = TAG_INFO[st.pinKey] || TAG_INFO.ok;
-    if (isSel) { g.beginPath(); g.arc(x, y, 14, 0, 7); g.fillStyle = 'rgba(37, 99, 235, 0.2)'; g.fill(); }
-    g.beginPath(); g.arc(x, y, isSel ? 7 : 5.5, 0, 7); g.fillStyle = ti.color; g.fill();
+    const st = voteStats(p), isSel = selectedId === p.id, isHov = hoveredId === p.id, ti = TAG_INFO[st.pinKey] || TAG_INFO.ok;
+    const active = isSel || isHov;
+    if (active) {
+      g.beginPath(); g.arc(x, y, isSel ? 15 : 13, 0, 7);
+      g.fillStyle = isSel ? 'rgba(37, 99, 235, 0.22)' : 'rgba(15, 23, 42, 0.14)'; g.fill();
+    }
+    g.beginPath(); g.arc(x, y, active ? 7 : 5.5, 0, 7); g.fillStyle = isSel ? '#2563eb' : ti.color; g.fill();
     g.lineWidth = 2.5; g.strokeStyle = '#fff'; g.stroke();
     const labelText = p.category === 'lab' && p.balance != null ? `${p.name} · ${num(p.balance)}원` : p.name;
-    const tw = g.measureText(labelText).width, bx = x + 10, by = y - 11, bw = tw + 14, bh = 22, box = [bx, by, bx + bw, by + bh];
+    const tw = g.measureText(labelText).width, bx = x + 10, by = y - 12, bw = tw + 16, bh = 24, box = [bx, by, bx + bw, by + bh];
     pinHits.push({ id: p.id, x, y, box });
-    if (!isSel && !(p.category === 'lab' && p.balance != null) && taken.some(t => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) continue;
+    if (!active && !(p.category === 'lab' && p.balance != null) && taken.some(t => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) continue;
     taken.push(box);
-    g.fillStyle = p.category === 'lab' && p.balance != null ? 'rgba(240, 253, 250, 0.96)' : 'rgba(255,255,255,0.95)';
+    g.save();
+    if (active) { g.shadowColor = 'rgba(15, 23, 42, 0.22)'; g.shadowBlur = 10; g.shadowOffsetY = 3; }
+    g.fillStyle = isSel ? '#2563eb' : isHov ? '#0f172a' : (p.category === 'lab' && p.balance != null ? 'rgba(240, 253, 250, 0.96)' : 'rgba(255,255,255,0.95)');
     g.beginPath();
-    if (g.roundRect) g.roundRect(bx, by, bw, bh, 7); else g.rect(bx, by, bw, bh);
-    g.fill(); g.lineWidth = 1.2; g.strokeStyle = isSel ? '#2563eb' : ti.color; g.stroke();
-    g.fillStyle = '#0f172a'; g.fillText(labelText, bx + 7, y + .5);
+    if (g.roundRect) g.roundRect(bx, by, bw, bh, 8); else g.rect(bx, by, bw, bh);
+    g.fill();
+    g.restore();
+    if (!active) { g.lineWidth = 1.2; g.strokeStyle = ti.color; g.stroke(); }
+    g.fillStyle = active ? '#ffffff' : '#0f172a'; g.fillText(labelText, bx + 8, y + .5);
   }
 }
 
@@ -1107,13 +1120,29 @@ $('map').onpointerdown = e => {
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
   if (!pinMode) $('map').style.cursor = 'grabbing';
 };
+function findHit(px, py) {
+  return pinHits.slice().reverse().find(h =>
+    Math.hypot(h.x - px, h.y - py) <= 14 ||
+    (px >= h.box[0] && px <= h.box[2] && py >= h.box[1] && py <= h.box[3])
+  );
+}
 $('map').onpointermove = e => {
-  if (!drag || e.pointerId !== drag.id || !view) return;
-  if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 4) drag.moved = true;
-  if (!drag.moved) return;
-  const s = 256 * 2 ** view.z; view.x -= (e.clientX - drag.x) / s; view.y -= (e.clientY - drag.y) / s;
-  drag.x = e.clientX; drag.y = e.clientY; paint();
+  if (!view) return;
+  if (drag && e.pointerId === drag.id) {
+    if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 4) drag.moved = true;
+    if (!drag.moved) return;
+    const s = 256 * 2 ** view.z; view.x -= (e.clientX - drag.x) / s; view.y -= (e.clientY - drag.y) / s;
+    drag.x = e.clientX; drag.y = e.clientY; paint();
+    return;
+  }
+  if (pinMode) return;
+  const rect = $('map').getBoundingClientRect();
+  const hit = findHit(e.clientX - rect.left, e.clientY - rect.top);
+  const nextHover = hit ? hit.id : null;
+  $('map').style.cursor = nextHover ? 'pointer' : 'grab';
+  if (nextHover !== hoveredId) { hoveredId = nextHover; paint(); }
 };
+$('map').onpointerleave = () => { if (hoveredId) { hoveredId = null; paint(); } };
 $('map').onpointerup = $('map').onpointercancel = e => {
   if (!drag || e.pointerId !== drag.id) return;
   const wasClick = !drag.moved && e.type === 'pointerup';
@@ -1129,10 +1158,7 @@ $('map').onpointerup = $('map').onpointercancel = e => {
       $('newCoordText').textContent = `선택 위치: ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
       $('newName').focus();
     } else {
-      const hit = pinHits.slice().reverse().find(h =>
-        Math.hypot(h.x - px, h.y - py) <= 14 ||
-        (px >= h.box[0] && px <= h.box[2] && py >= h.box[1] && py <= h.box[3])
-      );
+      const hit = findHit(px, py);
       if (hit) {
         if ($('app').classList.contains('collapsed')) { $('app').classList.remove('collapsed'); $('toggleHud').textContent = '‹'; }
         openDetail(hit.id);
