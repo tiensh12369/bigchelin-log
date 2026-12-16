@@ -296,8 +296,19 @@ button.pill.accent:hover { background: #1d4ed8; }
 .memo-card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 11px 13px; font-size: 13px; color: var(--ink); margin-bottom: 14px; }
 .cmt-list { display: flex; flex-direction: column; gap: 7px; margin-bottom: 10px; }
 .cmt-item { background: #fff; border: 1px solid var(--line); border-radius: 11px; padding: 9px 11px; font-size: 13px; }
-.cmt-meta { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--ink3); margin-bottom: 3px; }
+.cmt-meta { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 11.5px; color: var(--ink3); margin-bottom: 3px; }
 .cmt-meta strong { color: var(--ink2); }
+.cmt-del {
+  border: 0; background: transparent; color: #dc2626; font: inherit; font-size: 11px; font-weight: 700;
+  cursor: pointer; padding: 0 4px;
+}
+.cmt-del:hover { text-decoration: underline; }
+.danger-btn {
+  width: 100%; margin-top: 12px; border: 1px solid rgba(220, 38, 38, 0.35);
+  background: rgba(220, 38, 38, 0.06); color: #dc2626; border-radius: 10px;
+  padding: 8px 12px; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
+}
+.danger-btn:hover { background: #dc2626; color: #fff; }
 .cmt-form { display: flex; gap: 6px; }
 .cmt-form input {
   flex: 1; border: 1px solid var(--line); background: #fff; border-radius: 10px;
@@ -499,6 +510,7 @@ button.pill.accent:hover { background: #1d4ed8; }
             <button type="button" class="soft-btn" id="cmtSubmit">등록</button>
           </div>
         </div>
+        <button type="button" id="detailDelPlaceBtn" class="danger-btn" hidden>🗑️ 이 식당 삭제 (마스터)</button>
       </section>
 
       <!-- 새 식당 추가 뷰 -->
@@ -608,8 +620,10 @@ function meters(a, b) {
   const r = Math.PI / 180;
   return 6371e3 * Math.hypot((b[0] - a[0]) * r, (b[1] - a[1]) * r * Math.cos((a[0] + b[0]) / 2 * r));
 }
+const MASTER_NICK = '타뇩';
+const isMaster = () => (localState.nick || '').trim() === MASTER_NICK;
 function currentNick() { return (localState.nick || '').trim() || '익명'; }
-function updateNickBtn() { $('nickBtn').textContent = localState.nick ? `👤 ${localState.nick}` : '닉네임 설정'; }
+function updateNickBtn() { $('nickBtn').textContent = localState.nick ? (isMaster() ? `👑 ${localState.nick}` : `👤 ${localState.nick}`) : '닉네임 설정'; }
 
 // Supabase REST 헬퍼 (외부 SDK 없이 순수 fetch 사용)
 async function sbFetch(path, opts = {}) {
@@ -858,11 +872,45 @@ function renderDetail() {
   $('detailMemo').hidden = !p.memo; $('detailMemo').textContent = p.memo || '';
   const cmts = commentsMap[p.id] || [];
   $('cmtCount').textContent = `${cmts.length}개`;
+  $('detailDelPlaceBtn').hidden = !isMaster();
   if (!cmts.length) $('cmtList').replaceChildren(el('div', { className: 'sec-sub', textContent: '아직 한줄평이 없습니다. 첫 리뷰를 남겨보세요!' }));
-  else $('cmtList').replaceChildren(...cmts.map(c => el('div', { className: 'cmt-item' },
-    el('div', { className: 'cmt-meta' }, el('strong', { textContent: c.author || '익명' }), el('span', { textContent: (c.created_at || '').slice(0, 10) })),
-    el('div', { textContent: c.body })
-  )));
+  else $('cmtList').replaceChildren(...cmts.map((c, idx) => {
+    const right = el('span', {}, document.createTextNode((c.created_at || '').slice(0, 10)));
+    if (isMaster()) right.append(el('button', { type: 'button', className: 'cmt-del', textContent: '삭제', onclick: () => deleteComment(p.id, c, idx) }));
+    return el('div', { className: 'cmt-item' },
+      el('div', { className: 'cmt-meta' }, el('strong', { textContent: c.author || '익명' }), right),
+      el('div', { textContent: c.body })
+    );
+  }));
+}
+async function deleteComment(placeId, c, idx) {
+  if (!isMaster() || !confirm('이 댓글을 삭제할까요?')) return;
+  if (USE_SB && c.id != null) {
+    try { await sbFetch(`comments?id=eq.${encodeURIComponent(c.id)}`, { method: 'DELETE' }); }
+    catch { toast('댓글 삭제 실패 (Supabase DELETE 정책 확인)'); return; }
+  }
+  const arr = commentsMap[placeId] || [];
+  const pos = c.id != null ? arr.findIndex(x => x.id === c.id) : idx;
+  if (pos >= 0) arr.splice(pos, 1);
+  if (!USE_SB) { localState.comments = commentsMap; saveLocal(); }
+  renderDetail();
+  toast('댓글이 삭제되었습니다.');
+}
+async function deletePlace(id) {
+  const p = allPlaces.find(x => x.id === id);
+  if (!p || !isMaster() || !confirm(`"${p.name}" 식당과 댓글을 모두 삭제할까요?`)) return;
+  if (USE_SB) {
+    try {
+      await sbFetch(`comments?place_id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
+      await sbFetch(`places?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
+    } catch { toast('식당 삭제 실패 (Supabase DELETE 정책 확인)'); return; }
+  }
+  allPlaces = allPlaces.filter(x => x.id !== id);
+  delete commentsMap[id];
+  localState.added = (localState.added || []).filter(x => x.id !== id);
+  if (!USE_SB) { localState.comments = commentsMap; saveLocal(); }
+  closeSubView();
+  toast(`"${p.name}" 삭제 완료`);
 }
 function closeSubView() {
   detailId = null; pendingCoord = null;
@@ -923,12 +971,17 @@ async function submitComment() {
   }
   const author = nick;
   const item = { place_id: detailId, author, body, created_at: new Date().toISOString() };
-  (commentsMap[detailId] ||= []).unshift(item);
   $('cmtInput').value = '';
   if (USE_SB) {
-    try { await sbFetch('comments', { method: 'POST', body: JSON.stringify({ place_id: detailId, author, body }) }); }
-    catch { toast('댓글 저장 실패 (DB 확인 필요)'); }
+    try {
+      const saved = await sbFetch('comments', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ place_id: detailId, author, body }) });
+      (commentsMap[detailId] ||= []).unshift((saved && saved[0]) || item);
+    } catch {
+      (commentsMap[detailId] ||= []).unshift(item);
+      toast('댓글 저장 실패 (DB 확인 필요)');
+    }
   } else {
+    (commentsMap[detailId] ||= []).unshift(item);
     localState.comments = commentsMap; saveLocal();
   }
   renderDetail();
@@ -1173,7 +1226,8 @@ function saveNickBar() {
   localState.nick = $('nickInput').value.trim();
   saveLocal(); updateNickBtn();
   $('nickBar').hidden = true;
-  toast(localState.nick ? `닉네임 "${localState.nick}" 저장됨` : '익명으로 설정되었습니다.');
+  if (detailId) renderDetail(); else renderMain();
+  toast(localState.nick ? (isMaster() ? `👑 마스터 "${localState.nick}" 모드 활성화` : `닉네임 "${localState.nick}" 저장됨`) : '닉네임이 비워졌습니다.');
 }
 $('nickSave').onclick = saveNickBar;
 $('nickInput').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); saveNickBar(); } };
@@ -1188,6 +1242,7 @@ for (const b of $('catChips').querySelectorAll('.filter-chip')) b.onclick = () =
   activeCat = b.dataset.cat; renderMain();
 };
 $('detailBack').onclick = closeSubView;
+$('detailDelPlaceBtn').onclick = () => deletePlace(detailId);
 $('detailLikeBtn').onclick = () => votePlace(detailId, 'like');
 $('detailDislikeBtn').onclick = () => votePlace(detailId, 'dislike');
 $('cmtSubmit').onclick = submitComment;

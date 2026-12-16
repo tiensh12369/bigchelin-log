@@ -32,6 +32,8 @@ alter table public.comments enable row level security;
 create policy "places_select" on public.places for select using (true);
 create policy "places_insert" on public.places for insert with check (true);
 create policy "places_update_likes" on public.places for update using (true) with check (true);
+create policy "places_delete" on public.places for delete using (true);
 
 create policy "comments_select" on public.comments for select using (true);
 create policy "comments_insert" on public.comments for insert with check (true);
+create policy "comments_delete" on public.comments for delete using (true);
