@@ -646,10 +646,7 @@ async function loadData() {
         sbFetch('places?select=*&order=likes.desc'),
         sbFetch('comments?select=*&order=created_at.desc')
       ]);
-      const byId = new Map();
-      for (const p of (seed.places || [])) byId.set(p.id, { ...p, likes: p.likes || 0 });
-      for (const p of (rows || [])) byId.set(p.id, p);
-      allPlaces = [...byId.values()];
+      allPlaces = (rows || []).map(p => ({ ...p, likes: p.likes || 0, dislikes: p.dislikes || 0 }));
       commentsMap = {};
       for (const c of (cmts || [])) (commentsMap[c.place_id] ||= []).push(c);
     } catch (err) {
