@@ -277,10 +277,6 @@ button.pill.accent:hover { background: #1d4ed8; }
 .ratio-fill.mid { background: #d97706; }
 .ratio-fill.low { background: #dc2626; }
 .ratio-txt { font-size: 11px; font-weight: 600; color: var(--ink2); }
-.grade-rule {
-  font-size: 11.5px; color: var(--ink2); background: var(--subtle);
-  border-radius: 9px; padding: 7px 10px; margin-bottom: 12px;
-}
 
 /* 상세 뷰 & 추가 폼 */
 .back-btn {
@@ -473,7 +469,6 @@ button.pill.accent:hover { background: #1d4ed8; }
           <span id="detailBadges" style="display:inline-flex;gap:5px;flex-wrap:wrap"></span>
           <span id="detailDist" class="sec-sub num"></span>
         </div>
-        <div id="detailGradeRule" class="grade-rule num"></div>
         <div id="balanceCard" class="bal-card" hidden>
           <div class="bal-top">
             <span class="bal-label">🧪 연구실밥 남은 금액</span>
@@ -849,9 +844,6 @@ function renderDetail() {
   $('detailBadges').replaceChildren(...badgeNodes(st));
   const dist = lab ? Math.round(meters([lab.lat, lab.lng], [p.lat, p.lng])) : null;
   $('detailDist').textContent = dist != null ? `제5공학관에서 ${dist >= 1000 ? num(dist / 1000, 1) + ' km' : num(dist) + ' m'}` : '';
-  $('detailGradeRule').textContent = st.total > 0
-    ? `긍정 ${Math.round(st.ratio * 100)}% (👍 ${st.likes} · 👎 ${st.dislikes}) · 2표 이상 시 70%↑ 맛집 / 40~69% 보통 / 40%↓ 비추`
-    : '아직 투표 없음 · 2표 이상 모이면 비율로 자동 분류 (70%↑ 맛집 / 40~69% 보통 / 40%↓ 비추)';
   const isLab = p.category === 'lab';
   $('balanceCard').hidden = !isLab;
   if (isLab) {
