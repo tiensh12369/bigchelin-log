@@ -83,6 +83,7 @@ body {
   outline: none; margin-bottom: 12px;
 }
 .pin-input:focus { border-color: var(--s1); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14); }
+.pin-input:placeholder-shown { letter-spacing: normal; font-size: 15px; font-weight: 500; }
 .primary-btn {
   width: 100%; border: 0; border-radius: 12px; padding: 11px 16px;
   background: var(--s1); color: #fff; font: inherit; font-size: 14px; font-weight: 700;
@@ -281,7 +282,8 @@ button.pill.accent:hover { background: #1d4ed8; }
 .jmc-actions { display: flex; gap: 6px; margin-top: 10px; }
 .jmc-actions button {
   flex: 1; border: 1px solid var(--line); background: var(--subtle); color: var(--ink);
-  border-radius: 9px; padding: 6px 8px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+  border-radius: 9px; padding: 7px 6px; font: inherit; font-size: 12px; font-weight: 600;
+  cursor: pointer; white-space: nowrap;
 }
 .jmc-actions button:hover { border-color: var(--s1); color: var(--s1); }
 
@@ -502,6 +504,7 @@ button.pill.accent:hover { background: #1d4ed8; }
 .poll-add-row input:focus { border-color: var(--s1); }
 
 @media (max-width: 760px) {
+  .hide-sm { display: none; }
   .sheet-handle { display: block; }
   .hud-head { padding: 4px 16px 10px; touch-action: none; user-select: none; cursor: grab; }
   #hud {
@@ -529,7 +532,7 @@ button.pill.accent:hover { background: #1d4ed8; }
     <div class="gate-mark">B</div>
     <h1><span class="brand-word">빅슐랭<span class="brand-dot">.log</span></span></h1>
     <p class="gate-sub">빅데이터 랩 전용 맛집 · 점메추 · 회식 지도</p>
-    <input type="password" inputmode="numeric" maxlength="8" id="pinInput" class="pin-input num" placeholder="••••" autocomplete="off">
+    <input type="password" inputmode="numeric" maxlength="8" id="pinInput" class="pin-input num" placeholder="비밀번호 4자리" autocomplete="off">
     <button type="button" class="primary-btn" id="pinSubmit">입장하기</button>
     <div id="gateErr" role="alert"></div>
   </div>
@@ -538,9 +541,9 @@ button.pill.accent:hover { background: #1d4ed8; }
 <!-- 메인 앱 -->
 <div id="app" hidden>
   <div class="top-bar">
-    <span class="pill" id="syncPill" title="데이터 저장 모드"><span class="mode-dot" id="syncDot"></span><span id="syncLabel">로컬 모드</span></span>
-    <button type="button" class="pill" id="ledgerBtn">🧾 연구실밥 장부</button>
-    <button type="button" class="pill accent" id="addPlaceBtn">+ 식당 추가</button>
+    <span class="pill" id="syncPill" title="데이터 저장 모드"><span class="mode-dot" id="syncDot"></span><span id="syncLabel">로컬</span></span>
+    <button type="button" class="pill" id="ledgerBtn">🧾 <span class="hide-sm">연구실밥 </span>장부</button>
+    <button type="button" class="pill accent" id="addPlaceBtn">+ <span class="hide-sm">식당 </span>추가</button>
   </div>
 
   <aside id="hud" class="sheet-half">
@@ -901,7 +904,7 @@ async function loadData() {
 
   if (USE_SB) {
     $('syncDot').className = 'mode-dot';
-    $('syncLabel').textContent = '실시간 공유 중';
+    $('syncLabel').textContent = innerWidth <= 760 ? '실시간' : '실시간 공유 중';
     try {
       const [rows, cmts, blogs, polls, rvis] = await Promise.all([
         sbFetch('places?select=*&order=likes.desc'),
@@ -1199,7 +1202,7 @@ function runJmc() {
   if (p.memo) nodes.push(el('div', { style: 'margin-top:6px;font-size:13px', textContent: p.memo }));
   nodes.push(el('div', { className: 'jmc-actions' },
     el('button', { type: 'button', textContent: '상세 · 댓글', onclick: () => openDetail(p.id) }),
-    el('button', { type: 'button', textContent: isVisitedToday(p.id) ? '✓ 오늘 확정됨' : '✓ 오늘 여기 감', onclick: () => toggleAteToday(p.id, p.name) }),
+    el('button', { type: 'button', textContent: isVisitedToday(p.id) ? '✓ 확정됨' : '✓ 확정', onclick: () => toggleAteToday(p.id, p.name) }),
     el('button', { type: 'button', textContent: '다시 뽑기', onclick: runJmc })
   ));
   box.replaceChildren(...nodes);
@@ -1674,6 +1677,11 @@ const imgs = new Map();
 let view, queued, flyAnim, pinHits = [], hoveredId = null;
 
 function mapOffsetX() { return innerWidth > 760 && !$('app').hidden && !$('app').classList.contains('collapsed') ? 200 : 0; }
+function mapOffsetY() {
+  if (innerWidth > 760 || $('app').hidden) return 0;
+  const h = $('hud').getBoundingClientRect().height || 0;
+  return -h / 2;
+}
 function fit() {
   if (lab) return { x: mx(lab.lng), y: my(lab.lat), z: 15.5 };
   return { x: mx(127.45808), y: my(36.624077), z: 15.5 };
@@ -1696,7 +1704,7 @@ function paintNow() {
   view ||= fit();
   c.width = w * k; c.height = h * k; g.scale(k, k);
   g.fillStyle = '#f3f6fa'; g.fillRect(0, 0, w, h);
-  const cx = w / 2 + mapOffsetX(), cy = h / 2, S = 256 * 2 ** view.z;
+  const cx = w / 2 + mapOffsetX(), cy = h / 2 + mapOffsetY(), S = 256 * 2 ** view.z;
   const X = x => (x - view.x) * S + cx, Y = y => (y - view.y) * S + cy;
 
   if (location.protocol !== 'file:') {
@@ -1761,7 +1769,7 @@ function paintNow() {
 function zoom(d, x, y) {
   if (!view) return;
   if (flyAnim) { cancelAnimationFrame(flyAnim); flyAnim = 0; }
-  const c = $('map'), cx = c.clientWidth / 2 + mapOffsetX(), cy = c.clientHeight / 2;
+  const c = $('map'), cx = c.clientWidth / 2 + mapOffsetX(), cy = c.clientHeight / 2 + mapOffsetY();
   const px = x ?? cx, py = y ?? cy, z = Math.max(3, Math.min(19, view.z + d));
   const dx = px - cx, dy = py - cy, s0 = 256 * 2 ** view.z, s1 = 256 * 2 ** z;
   view = { x: view.x + dx / s0 - dx / s1, y: view.y + dy / s0 - dy / s1, z }; paint();
@@ -1830,7 +1838,7 @@ $('map').onpointerup = $('map').onpointercancel = e => {
   if (wasClick && view) {
     const c = $('map'), rect = c.getBoundingClientRect(), px = e.clientX - rect.left, py = e.clientY - rect.top;
     if (pinMode) {
-      const cx = c.clientWidth / 2 + mapOffsetX(), cy = c.clientHeight / 2, S = 256 * 2 ** view.z;
+      const cx = c.clientWidth / 2 + mapOffsetX(), cy = c.clientHeight / 2 + mapOffsetY(), S = 256 * 2 ** view.z;
       const lat = invLat(view.y + (py - cy) / S), lng = invLng(view.x + (px - cx) / S);
       pendingCoord = [lat, lng];
       setPinMode(false);
@@ -1856,6 +1864,7 @@ function setSheetState(st) {
   h.style.height = '';
   h.classList.remove('sheet-peek', 'sheet-half', 'sheet-full');
   h.classList.add('sheet-' + st);
+  setTimeout(paint, 260);
 }
 $('sheetDragZone').onpointerdown = e => {
   if (innerWidth > 760 || e.target.closest('button')) return;
