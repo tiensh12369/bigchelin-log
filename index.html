@@ -756,6 +756,7 @@ button.pill.accent:hover { background: #1d4ed8; }
               <option value="none">없음 (일반 식당)</option>
               <option value="lab">🧪 연구실밥</option>
               <option value="party">🍻 회식</option>
+              <option value="cafe">☕ 카페</option>
             </select>
             <select id="newCuisine">
               <option value="">음식 종류 (자동)</option>
@@ -1980,8 +1981,11 @@ async function runKakaoPlaceSearch() {
           pendingCoord = [lat, lng];
           $('newName').value = d.place_name;
           if (!$('newMemo').value.trim()) $('newMemo').value = cat ? `${cat} · ${addr}` : addr;
-          const autoCu = detectCuisine(d.category_name || '', d.place_name || '', '', d.category_group_code === 'CE7' ? 'cafe' : 'none');
-          if (autoCu) $('newCuisine').value = autoCu;
+          if (d.category_group_code === 'CE7') { $('newCat').value = 'cafe'; $('newCuisine').value = ''; }
+          else {
+            const autoCu = detectCuisine(d.category_name || '', d.place_name || '', '', 'none');
+            if (autoCu) $('newCuisine').value = autoCu;
+          }
           $('newCoordText').textContent = `선택 완료: ${d.place_name} (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
           box.hidden = true;
           flyTo(mx(lng), my(lat), 16.5);
