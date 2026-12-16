@@ -178,6 +178,65 @@ button.pill.accent:hover { background: #1d4ed8; }
   display: inline-flex; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700;
   background: rgba(13, 148, 136, 0.14); color: #0f766e; flex-shrink: 0;
 }
+.sub-tabs {
+  display: inline-flex; gap: 4px; background: var(--subtle); padding: 3px; border-radius: 10px;
+}
+.sub-tab {
+  border: 0; background: transparent; color: var(--ink2); padding: 5px 11px; border-radius: 7px;
+  font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
+}
+.sub-tab[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08); }
+.bal-logs { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.bal-log-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 10px; border-radius: 10px; background: #fff; border: 1px solid var(--line); font-size: 12.5px;
+}
+.bal-log-edit {
+  border: 1px solid var(--line); background: var(--subtle); color: var(--ink2);
+  border-radius: 7px; padding: 3px 9px; font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer;
+}
+.bal-log-edit:hover { border-color: var(--s1); color: var(--s1); background: #fff; }
+.bal-reset-btn {
+  width: 100%; border: 1px dashed rgba(220, 38, 38, 0.4);
+  background: rgba(255,255,255,0.85); color: #dc2626; border-radius: 10px;
+  padding: 7px 10px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.bal-reset-btn:hover { background: #dc2626; color: #fff; }
+
+/* 엑셀 스타일 연구실밥 장부 모달 */
+#ledgerModal {
+  position: fixed; inset: 0; z-index: 85;
+  background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(6px);
+  display: grid; place-items: center; padding: 16px;
+}
+.ledger-sheet {
+  width: 100%; max-width: 1120px; max-height: 88vh;
+  background: #fff; border: 1px solid var(--line); border-radius: 20px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.ledger-head {
+  padding: 15px 20px; border-bottom: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  background: #f8fafc;
+}
+.ledger-head h2 { margin: 0; font-size: 17px; font-weight: 800; }
+.ledger-head-acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ledger-scroll { flex: 1; overflow: auto; padding: 14px 18px 20px; }
+.ledger-tbl { border-collapse: collapse; width: max-content; min-width: 100%; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.ledger-tbl th, .ledger-tbl td {
+  border: 1px solid #cbd5e1; padding: 6px 10px; text-align: center; white-space: nowrap;
+}
+.ledger-tbl th.sticky-col, .ledger-tbl td.sticky-col {
+  position: sticky; left: 0; z-index: 2; background: #f8fafc; font-weight: 600; color: var(--ink);
+}
+.ledger-tbl thead tr:first-child th { font-weight: 800; font-size: 13px; color: #0f172a; }
+.ledger-tbl thead tr:nth-child(2) th { background: #f1f5f9; font-size: 11.5px; color: var(--ink2); font-weight: 600; }
+.ledger-tbl td.amt { text-align: right; font-weight: 700; cursor: pointer; }
+.ledger-tbl td.amt:hover, .ledger-tbl td.who:hover { background: #eff6ff; }
+.ledger-tbl td.who { cursor: pointer; color: var(--ink2); }
+.ledger-tbl td.charge-cell { color: #059669; }
+.ledger-hint { font-size: 12px; color: var(--ink2); margin: 0 0 10px; }
 
 .hud-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px 24px; scrollbar-width: thin; }
 
@@ -400,6 +459,7 @@ button.pill.accent:hover { background: #1d4ed8; }
 <div id="app" hidden>
   <div class="top-bar">
     <span class="pill" id="syncPill" title="데이터 저장 모드"><span class="mode-dot" id="syncDot"></span><span id="syncLabel">로컬 모드</span></span>
+    <button type="button" class="pill" id="ledgerBtn">🧾 연구실밥 장부</button>
     <button type="button" class="pill accent" id="addPlaceBtn">+ 식당 추가</button>
   </div>
 
@@ -489,7 +549,7 @@ button.pill.accent:hover { background: #1d4ed8; }
           <input type="number" inputmode="numeric" step="1000" min="0" id="balInput" class="bal-input num" placeholder="금액 입력 (원, 예: 18000)">
           <div class="bal-btns">
             <button type="button" class="bal-btn spend" id="balSpendBtn">− 사용</button>
-            <button type="button" class="bal-btn charge" id="balChargeBtn">+ 충전</button>
+            <button type="button" class="bal-btn charge" id="balChargeBtn">+ 결제(충전)</button>
             <button type="button" class="bal-btn" id="balSetBtn">= 잔액 설정</button>
           </div>
         </div>
@@ -500,14 +560,23 @@ button.pill.accent:hover { background: #1d4ed8; }
         <div id="detailMemo" class="memo-card" hidden></div>
 
         <div class="sec">
-          <div class="sec-head">
-            <h3 class="sec-title">연구실 한줄평</h3>
+          <div class="sec-head" style="align-items:center">
+            <div class="sub-tabs" id="detailSubTabs">
+              <button type="button" class="sub-tab" id="tabCmtBtn" aria-pressed="true">💬 한줄평</button>
+              <button type="button" class="sub-tab" id="tabBalBtn" aria-pressed="false" hidden>🧾 잔액 이력</button>
+            </div>
             <span class="sec-sub num" id="cmtCount"></span>
           </div>
-          <div id="cmtList" class="cmt-list"></div>
-          <div class="cmt-form">
-            <input type="text" id="cmtInput" placeholder="추천 메뉴나 한줄평 남기기">
-            <button type="button" class="soft-btn" id="cmtSubmit">등록</button>
+          <div id="cmtPane">
+            <div id="cmtList" class="cmt-list"></div>
+            <div class="cmt-form">
+              <input type="text" id="cmtInput" placeholder="추천 메뉴나 한줄평 남기기">
+              <button type="button" class="soft-btn" id="cmtSubmit">등록</button>
+            </div>
+          </div>
+          <div id="balPane" hidden>
+            <div id="balLogs" class="bal-logs"></div>
+            <button type="button" id="balResetOneBtn" class="bal-reset-btn" hidden>🧹 이력 리셋 (최신 1건만 남기기)</button>
           </div>
         </div>
         <button type="button" id="detailDelPlaceBtn" class="danger-btn" hidden>🗑️ 이 식당 삭제 (마스터)</button>
@@ -550,6 +619,21 @@ button.pill.accent:hover { background: #1d4ed8; }
 </div>
 
 <div id="pinBanner" hidden>지도에서 식당 위치를 클릭하세요 <button type="button" id="cancelPinBtn">취소</button></div>
+<div id="ledgerModal" hidden>
+  <div class="ledger-sheet">
+    <div class="ledger-head">
+      <h2>🧾 연구실밥 장부</h2>
+      <div class="ledger-head-acts">
+        <button type="button" class="soft-btn" id="ledgerResetAllBtn" style="color:#dc2626;border-color:rgba(220,38,38,0.35)" hidden>🧹 전체 이력 리셋 (각 최신 1건 유지)</button>
+        <button type="button" class="soft-btn" id="ledgerCloseBtn">닫기</button>
+      </div>
+    </div>
+    <div class="ledger-scroll">
+      <p class="ledger-hint">금액이나 작성자 칸을 클릭하면 실수한 내역을 바로 수정할 수 있습니다. 식당 이름을 클릭하면 상세/금액 입력 화면으로 이동합니다.</p>
+      <div id="ledgerWrap"></div>
+    </div>
+  </div>
+</div>
 <div id="toast" role="status" hidden></div>
 
 <script src="config.js?v=3"></script>
@@ -598,17 +682,24 @@ const USE_SB = !!(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY);
 const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const localState = (() => {
   try {
-    const s = JSON.parse(localStorage.getItem('bigchelin_local') || '{"dailyVotes":{},"localDeltas":{},"balances":{},"added":[],"comments":{},"nick":""}');
+    const s = JSON.parse(localStorage.getItem('bigchelin_local') || '{"dailyVotes":{},"localDeltas":{},"balances":{},"balLogs":[],"added":[],"comments":{},"nick":""}');
     if (!s.dailyVotes) s.dailyVotes = {};
     if (!s.localDeltas) s.localDeltas = {};
     if (!s.balances) s.balances = {};
+    if (!Array.isArray(s.balLogs)) s.balLogs = [];
     return s;
-  } catch { return { dailyVotes: {}, localDeltas: {}, balances: {}, added: [], comments: {}, nick: '' }; }
+  } catch { return { dailyVotes: {}, localDeltas: {}, balances: {}, balLogs: [], added: [], comments: {}, nick: '' }; }
 })();
 const todayVoteOf = id => (localState.dailyVotes[todayKey()] || {})[id] || null;
 const saveLocal = () => { try { localStorage.setItem('bigchelin_local', JSON.stringify(localState)); } catch {} };
+const DOW_KO = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+function formatKoDate(ymdStr) {
+  const [y, m, d] = String(ymdStr).split('-').map(Number);
+  if (!y || !m || !d) return ymdStr;
+  return `${ymdStr} ${DOW_KO[new Date(y, m - 1, d).getDay()]}`;
+}
 
-let lab = null, allPlaces = [], commentsMap = {}, activeCat = 'lunch', selectedId = null, detailId = null, pinMode = false, pendingCoord = null;
+let lab = null, allPlaces = [], commentsMap = {}, balanceLogs = [], activeCat = 'lunch', selectedId = null, detailId = null, detailTab = 'cmt', pinMode = false, pendingCoord = null;
 
 function el(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
 let toastTimer;
@@ -651,17 +742,20 @@ async function loadData() {
     $('syncDot').className = 'mode-dot';
     $('syncLabel').textContent = '실시간 공유 중';
     try {
-      const [rows, cmts] = await Promise.all([
+      const [rows, cmts, blogs] = await Promise.all([
         sbFetch('places?select=*&order=likes.desc'),
-        sbFetch('comments?select=*&order=created_at.desc')
+        sbFetch('comments?select=*&order=created_at.desc'),
+        sbFetch('balance_logs?select=*&order=log_date.desc,id.desc').catch(() => [])
       ]);
       allPlaces = (rows || []).map(p => ({ ...p, likes: p.likes || 0, dislikes: p.dislikes || 0 }));
       commentsMap = {};
       for (const c of (cmts || [])) (commentsMap[c.place_id] ||= []).push(c);
+      balanceLogs = blogs || [];
     } catch (err) {
       toast('실시간 DB 연결 실패 — 기본 목록을 표시합니다.');
       allPlaces = [...(seed.places || []), ...(localState.added || [])];
       commentsMap = localState.comments || {};
+      balanceLogs = localState.balLogs || [];
     }
   } else {
     $('syncDot').className = 'mode-dot local';
@@ -680,6 +774,7 @@ async function loadData() {
     }
     allPlaces = [...byId.values()];
     commentsMap = localState.comments || {};
+    balanceLogs = localState.balLogs || [];
   }
   view = fit();
   renderMain();
@@ -842,7 +937,7 @@ function runJmc() {
 
 function openDetail(id) {
   const p = allPlaces.find(x => x.id === id); if (!p) return;
-  detailId = id; selectedId = id;
+  detailId = id; selectedId = id; detailTab = 'cmt';
   $('mainView').hidden = true; $('addView').hidden = true; $('detailView').hidden = false;
   flyTo(mx(p.lng), my(p.lat), 16);
   renderDetail();
@@ -860,19 +955,39 @@ function renderDetail() {
   $('detailDist').textContent = dist != null ? `제5공학관에서 ${dist >= 1000 ? num(dist / 1000, 1) + ' km' : num(dist) + ' m'}` : '';
   const isLab = p.category === 'lab';
   $('balanceCard').hidden = !isLab;
+  $('tabBalBtn').hidden = !isLab;
+  if (!isLab && detailTab === 'bal') detailTab = 'cmt';
   if (isLab) {
-    $('balValue').textContent = p.balance != null ? `${num(p.balance)}원` : '잔액 미입력';
+    $('balValue').textContent = p.balance != null ? `₩${num(p.balance)}` : '잔액 미입력';
     $('balMeta').textContent = p.balance_updated_at
-      ? `${String(p.balance_updated_at).slice(5, 10)} · ${p.balance_updated_by || '익명'}`
+      ? `${String(p.balance_updated_at).slice(0, 10)} · ${p.balance_updated_by || '익명'}`
       : '아래에서 잔액을 입력해 주세요';
     $('balInput').value = '';
   }
+  $('tabCmtBtn').setAttribute('aria-pressed', detailTab === 'cmt' ? 'true' : 'false');
+  $('tabBalBtn').setAttribute('aria-pressed', detailTab === 'bal' ? 'true' : 'false');
+  $('cmtPane').hidden = detailTab !== 'cmt';
+  $('balPane').hidden = detailTab !== 'bal';
+
   $('linkNaver').href = `https://map.naver.com/p/search/${encodeURIComponent(p.name)}`;
   $('linkGoogle').href = `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
   $('detailMemo').hidden = !p.memo; $('detailMemo').textContent = p.memo || '';
   const cmts = commentsMap[p.id] || [];
-  $('cmtCount').textContent = `${cmts.length}개`;
+  const pLogs = balanceLogs.filter(l => l.place_id === p.id);
+  $('cmtCount').textContent = detailTab === 'bal' ? `${pLogs.length}건` : `${cmts.length}개`;
   $('detailDelPlaceBtn').hidden = !isMaster();
+  $('balResetOneBtn').hidden = !(isMaster() && pLogs.length > 1);
+  if (!pLogs.length) {
+    $('balLogs').replaceChildren(el('div', { className: 'sec-sub', textContent: '아직 잔액 기록이 없습니다.' }));
+  } else {
+    $('balLogs').replaceChildren(...pLogs.slice(0, 30).map(l => {
+      const whoTxt = l.kind === 'charge' ? `${l.author}(결제)` : l.author;
+      return el('div', { className: 'bal-log-row num' },
+        el('span', { textContent: `${formatKoDate(String(l.log_date).slice(0, 10))} · ₩${num(l.amount)} · ${whoTxt}` }),
+        el('button', { type: 'button', className: 'bal-log-edit', textContent: '수정', onclick: () => editBalanceLog(l) })
+      );
+    }));
+  }
   if (!cmts.length) $('cmtList').replaceChildren(el('div', { className: 'sec-sub', textContent: '아직 한줄평이 없습니다. 첫 리뷰를 남겨보세요!' }));
   else $('cmtList').replaceChildren(...cmts.map((c, idx) => {
     const right = el('span', {}, document.createTextNode((c.created_at || '').slice(0, 10)));
@@ -918,46 +1033,177 @@ function closeSubView() {
   renderMain(); paint();
 }
 
+async function syncPlaceBalance(p, amount, who, dateStr) {
+  p.balance = amount; p.balance_updated_at = dateStr; p.balance_updated_by = who;
+  if (!USE_SB) {
+    localState.balances[p.id] = { balance: amount, balance_updated_at: dateStr, balance_updated_by: who };
+    saveLocal();
+    return;
+  }
+  await sbFetch('places?on_conflict=id', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify({
+      id: p.id, name: p.name, category: p.category || 'lab',
+      lat: p.lat, lng: p.lng, memo: p.memo || '',
+      likes: p.likes || 0, dislikes: p.dislikes || 0,
+      balance: amount, balance_updated_at: dateStr, balance_updated_by: who,
+      author: p.author || '초기등록'
+    })
+  });
+}
+
 async function updateBalance(mode) {
   const p = allPlaces.find(x => x.id === detailId); if (!p) return;
+  const nick = (localState.nick || '').trim();
+  if (!nick) {
+    toast('작성자 기록을 위해 닉네임을 먼저 설정하세요!');
+    $('nickBar').hidden = false; $('nickInput').focus();
+    return;
+  }
   const raw = parseInt($('balInput').value, 10);
   if (!Number.isFinite(raw) || raw < 0) { toast('금액을 숫자로 입력해 주세요.'); $('balInput').focus(); return; }
   const prev = p.balance || 0;
   const next = mode === 'spend' ? Math.max(0, prev - raw) : mode === 'charge' ? prev + raw : raw;
-  const who = currentNick(), nowIso = new Date().toISOString();
-  p.balance = next; p.balance_updated_at = nowIso; p.balance_updated_by = who;
-  if (!USE_SB) {
-    localState.balances[p.id] = { balance: next, balance_updated_at: nowIso, balance_updated_by: who };
-    saveLocal();
-  } else {
-    try {
-      await sbFetch('places?on_conflict=id', {
-        method: 'POST',
-        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-        body: JSON.stringify({
-          id: p.id, name: p.name, category: p.category || 'lab',
-          lat: p.lat, lng: p.lng, memo: p.memo || '',
-          likes: p.likes || 0, dislikes: p.dislikes || 0,
-          balance: next, balance_updated_at: nowIso, balance_updated_by: who,
-          author: p.author || '초기등록'
-        })
-      });
-    } catch { toast('DB 잔액 저장 실패'); }
-  }
-  const logBody = mode === 'spend'
-    ? `💸 ${num(raw)}원 사용 → 남은 금액 ${num(next)}원`
-    : mode === 'charge'
-      ? `💰 ${num(raw)}원 충전 → 남은 금액 ${num(next)}원`
-      : `🧾 남은 금액 ${num(next)}원으로 설정`;
-  const cItem = { place_id: p.id, author: who, body: logBody, created_at: nowIso };
-  (commentsMap[p.id] ||= []).unshift(cItem);
+  const delta = mode === 'spend' ? -raw : mode === 'charge' ? raw : 0;
+  const day = todayKey(), nowIso = new Date().toISOString();
+  try { await syncPlaceBalance(p, next, nick, nowIso); }
+  catch { toast('DB 잔액 저장 실패'); }
+
+  const logRow = { place_id: p.id, log_date: day, amount: next, delta, kind: mode, author: nick, created_at: nowIso };
   if (USE_SB) {
-    try { await sbFetch('comments', { method: 'POST', body: JSON.stringify({ place_id: p.id, author: who, body: logBody }) }); } catch {}
+    try {
+      const saved = await sbFetch('balance_logs', {
+        method: 'POST',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify({ place_id: p.id, log_date: day, amount: next, delta, kind: mode, author: nick })
+      });
+      balanceLogs.unshift((saved && saved[0]) || logRow);
+    } catch {
+      balanceLogs.unshift({ ...logRow, id: Date.now() });
+      toast('장부 기록 저장 실패 (balance_logs SQL 실행 필요)');
+    }
   } else {
-    localState.comments = commentsMap; saveLocal();
+    balanceLogs.unshift({ ...logRow, id: Date.now() });
+    localState.balLogs = balanceLogs; saveLocal();
   }
+  detailTab = 'bal';
   renderDetail(); paint();
-  toast(`남은 금액: ${num(next)}원`);
+  toast(`₩${num(next)} 저장됨 (${nick})`);
+}
+
+async function editBalanceLog(log) {
+  const newAmtStr = prompt(`남은 금액 수정 (현재 ₩${num(log.amount)}):`, String(log.amount));
+  if (newAmtStr === null) return;
+  const newAmt = parseInt(newAmtStr.replace(/[^0-9]/g, ''), 10);
+  if (!Number.isFinite(newAmt) || newAmt < 0) { toast('올바른 숫자를 입력해 주세요.'); return; }
+  const newWho = prompt('작성자 수정:', log.author || '');
+  if (newWho === null) return;
+  const who = newWho.trim() || log.author || '익명';
+  log.amount = newAmt; log.author = who;
+  if (USE_SB && log.id != null) {
+    try {
+      await sbFetch(`balance_logs?id=eq.${encodeURIComponent(log.id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ amount: newAmt, author: who })
+      });
+    } catch { toast('장부 수정 실패'); return; }
+  } else {
+    localState.balLogs = balanceLogs; saveLocal();
+  }
+  const pLogs = balanceLogs.filter(l => l.place_id === log.place_id);
+  const p = allPlaces.find(x => x.id === log.place_id);
+  if (p && pLogs.length && pLogs[0].id === log.id) {
+    try { await syncPlaceBalance(p, newAmt, who, log.created_at || new Date().toISOString()); } catch {}
+  }
+  if (detailId) renderDetail();
+  if (!$('ledgerModal').hidden) renderLedger();
+  paint();
+  toast(`수정 완료: ₩${num(newAmt)} (${who})`);
+}
+
+async function resetBalanceLogs(targetPlaceId = null) {
+  if (!isMaster()) return;
+  const scopeTxt = targetPlaceId ? '이 식당의' : '모든 연구실밥 식당의';
+  if (!confirm(`${scopeTxt} 마지막 최신 기록 1건만 남기고 이전 이력을 모두 삭제할까요?`)) return;
+  const groups = new Map();
+  for (const l of balanceLogs) {
+    if (targetPlaceId && l.place_id !== targetPlaceId) continue;
+    (groups.get(l.place_id) || groups.set(l.place_id, []).get(l.place_id)).push(l);
+  }
+  const toDelete = [];
+  for (const arr of groups.values()) {
+    arr.sort((a, b) => String(b.log_date).localeCompare(String(a.log_date)) || (b.id || 0) - (a.id || 0));
+    for (let i = 1; i < arr.length; i++) toDelete.push(arr[i]);
+  }
+  if (!toDelete.length) { toast('삭제할 이전 이력이 없습니다.'); return; }
+  const delIds = new Set(toDelete.map(x => x.id));
+  if (USE_SB) {
+    const numIds = [...delIds].filter(id => id != null);
+    if (numIds.length) {
+      try {
+        await sbFetch(`balance_logs?id=in.(${numIds.join(',')})`, { method: 'DELETE' });
+      } catch { toast('이력 리셋 실패 (Supabase 확인 필요)'); return; }
+    }
+  }
+  balanceLogs = balanceLogs.filter(l => !delIds.has(l.id));
+  if (!USE_SB) { localState.balLogs = balanceLogs; saveLocal(); }
+  if (detailId) renderDetail();
+  if (!$('ledgerModal').hidden) renderLedger();
+  toast(`이전 이력 ${toDelete.length}건을 정리했습니다 (최신 1건씩 유지).`);
+}
+
+const LEDGER_COLORS = ['#fed7aa', '#bbf7d0', '#fef08a', '#bfdbfe', '#fde68a', '#e2e8f0', '#fbcfe8', '#ccfbf1'];
+function renderLedger() {
+  const labs = allPlaces.filter(p => p.category === 'lab');
+  $('ledgerResetAllBtn').hidden = !isMaster();
+  if (!labs.length) {
+    $('ledgerWrap').replaceChildren(el('div', { className: 'sec-sub', textContent: '등록된 연구실밥 식당이 없습니다.' }));
+    return;
+  }
+  const byDate = new Map();
+  for (const l of balanceLogs) {
+    const d = String(l.log_date || '').slice(0, 10);
+    if (!d) continue;
+    const row = byDate.get(d) || byDate.set(d, new Map()).get(d);
+    if (!row.has(l.place_id)) row.set(l.place_id, l);
+  }
+  const dates = [...byDate.keys()].sort((a, b) => b.localeCompare(a));
+  const tbl = el('table', { className: 'ledger-tbl' });
+  const tr1 = el('tr', {}, el('th', { className: 'sticky-col', rowSpan: 2, textContent: '날짜' }));
+  const tr2 = el('tr');
+  labs.forEach((p, idx) => {
+    const bg = LEDGER_COLORS[idx % LEDGER_COLORS.length];
+    const balTxt = p.balance != null ? ` (₩${num(p.balance)})` : '';
+    const th = el('th', { colSpan: 2, style: `background:${bg};cursor:pointer`, textContent: p.name + balTxt, onclick: () => { $('ledgerModal').hidden = true; openDetail(p.id); } });
+    tr1.append(th);
+    tr2.append(el('th', { textContent: '남은 금액' }), el('th', { textContent: '작성자' }));
+  });
+  const tbody = el('tbody');
+  if (!dates.length) {
+    tbody.append(el('tr', {}, el('td', { colSpan: 1 + labs.length * 2, style: 'padding:20px;color:var(--ink2)', textContent: '아직 장부 기록이 없습니다. 연구실밥 식당을 눌러 잔액을 입력해 보세요!' })));
+  } else {
+    for (const d of dates) {
+      const rowMap = byDate.get(d);
+      const tr = el('tr', {}, el('td', { className: 'sticky-col', textContent: formatKoDate(d) }));
+      for (const p of labs) {
+        const l = rowMap.get(p.id);
+        if (!l) {
+          tr.append(el('td', {}), el('td', {}));
+        } else {
+          const whoTxt = l.kind === 'charge' ? `${l.author}(결제)` : l.author;
+          const cls = l.kind === 'charge' ? ' charge-cell' : '';
+          tr.append(
+            el('td', { className: 'amt' + cls, textContent: `₩${num(l.amount)}`, title: '클릭해 수정', onclick: () => editBalanceLog(l) }),
+            el('td', { className: 'who' + cls, textContent: whoTxt, title: '클릭해 수정', onclick: () => editBalanceLog(l) })
+          );
+        }
+      }
+      tbody.append(tr);
+    }
+  }
+  tbl.append(el('thead', {}, tr1, tr2), tbody);
+  $('ledgerWrap').replaceChildren(tbl);
 }
 
 async function submitComment() {
@@ -1260,6 +1506,13 @@ $('nickInput').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); s
 $('balSpendBtn').onclick = () => updateBalance('spend');
 $('balChargeBtn').onclick = () => updateBalance('charge');
 $('balSetBtn').onclick = () => updateBalance('set');
+$('tabCmtBtn').onclick = () => { detailTab = 'cmt'; renderDetail(); };
+$('tabBalBtn').onclick = () => { detailTab = 'bal'; renderDetail(); };
+$('balResetOneBtn').onclick = () => resetBalanceLogs(detailId);
+$('ledgerBtn').onclick = () => { renderLedger(); $('ledgerModal').hidden = false; };
+$('ledgerCloseBtn').onclick = () => { $('ledgerModal').hidden = true; };
+$('ledgerResetAllBtn').onclick = () => resetBalanceLogs(null);
+$('ledgerModal').onclick = e => { if (e.target === $('ledgerModal')) $('ledgerModal').hidden = true; };
 $('jmcPool').onchange = $('jmcRadius').onchange = renderMain;
 $('jmcGo').onclick = runJmc;
 $('searchInput').oninput = renderMain;
@@ -1275,7 +1528,7 @@ $('cmtSubmit').onclick = submitComment;
 $('cmtInput').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); submitComment(); } };
 $('addCancel').onclick = closeSubView;
 $('newSubmit').onclick = submitNewPlace;
-window.addEventListener('keydown', e => { if (e.key === 'Escape') setPinMode(false); });
+window.addEventListener('keydown', e => { if (e.key === 'Escape') { setPinMode(false); $('ledgerModal').hidden = true; } });
 window.addEventListener('resize', () => paint());
 
 // 비밀번호 체크 및 시작
