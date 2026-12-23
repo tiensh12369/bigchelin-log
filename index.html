@@ -1447,7 +1447,7 @@ async function deletePlace(id) {
   toast(`"${p.name}" 삭제 완료`);
 }
 function closeSubView() {
-  detailId = null; pendingCoord = null;
+  detailId = null; selectedId = null; pendingCoord = null;
   $('detailView').hidden = true; $('addView').hidden = true;
   $('mainView').hidden = hudTab !== 'main';
   $('pollView').hidden = hudTab !== 'poll';
@@ -2093,7 +2093,7 @@ for (const b of $('dayPicker').querySelectorAll('.day-btn')) b.onclick = () => t
 $('searchInput').oninput = () => { renderMain(); paint(); };
 for (const b of $('catChips').querySelectorAll('.filter-chip')) b.onclick = () => {
   for (const o of $('catChips').children) o.setAttribute('aria-pressed', o === b);
-  activeCat = b.dataset.cat; renderMain(); paint();
+  activeCat = b.dataset.cat; selectedId = null; renderMain(); paint();
 };
 $('detailBack').onclick = closeSubView;
 $('detailDelPlaceBtn').onclick = () => deletePlace(detailId);
