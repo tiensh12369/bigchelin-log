@@ -1087,11 +1087,10 @@ function poolFilter(list) {
   });
 }
 
-function renderMain() {
-  $('jmcPoolInfo').textContent = `후보 ${poolFilter(allPlaces).length}곳`;
+function filteredMainPlaces() {
   const q = ($('searchInput').value || '').trim().toLowerCase();
   const cuFilter = $('jmcCuisine').value;
-  const filtered = allPlaces.filter(x => {
+  return allPlaces.filter(x => {
     const st = voteStats(x);
     if (activeCat === 'lunch' && (st.role !== 'none' || st.grade === 'ban')) return false;
     else if (GRADE_CATS.has(activeCat) && st.grade !== activeCat) return false;
@@ -1100,6 +1099,11 @@ function renderMain() {
     if (q && !x.name.toLowerCase().includes(q) && !(x.memo || '').toLowerCase().includes(q) && !cuisineOf(x).includes(q) && !(x.menus || '').toLowerCase().includes(q)) return false;
     return true;
   });
+}
+
+function renderMain() {
+  $('jmcPoolInfo').textContent = `후보 ${poolFilter(allPlaces).length}곳`;
+  const filtered = filteredMainPlaces();
   const sorted = rankPlaces(filtered);
   if (!sorted.length) {
     $('placeList').replaceChildren(el('div', { className: 'sec-sub', style: 'padding:12px', textContent: '해당 카테고리에 등록된 식당이 없습니다. "+ 식당 추가"로 첫 식당을 등록해 보세요!' }));
@@ -1784,7 +1788,12 @@ function paintNow() {
     g.fill();
     g.fillStyle = '#fff'; g.fillText(lLabel, lbx + 7, ly + .5);
   }
-  const drawOrder = [...allPlaces].sort((a, b) => {
+  const visible = filteredMainPlaces();
+  if (selectedId && !visible.some(p => p.id === selectedId)) {
+    const sel = allPlaces.find(p => p.id === selectedId);
+    if (sel) visible.push(sel);
+  }
+  const drawOrder = [...visible].sort((a, b) => {
     const ra = a.id === selectedId ? 2 : a.id === hoveredId ? 1 : 0;
     const rb = b.id === selectedId ? 2 : b.id === hoveredId ? 1 : 0;
     return ra - rb;
@@ -2068,7 +2077,7 @@ $('ledgerBtn').onclick = () => { renderLedger(); $('ledgerModal').hidden = false
 $('ledgerCloseBtn').onclick = () => { $('ledgerModal').hidden = true; };
 $('ledgerResetAllBtn').onclick = () => resetBalanceLogs(null);
 $('ledgerModal').onclick = e => { if (e.target === $('ledgerModal')) $('ledgerModal').hidden = true; };
-$('jmcPool').onchange = $('jmcCuisine').onchange = $('jmcRadius').onchange = $('skipRecent').onchange = renderMain;
+$('jmcPool').onchange = $('jmcCuisine').onchange = $('jmcRadius').onchange = $('skipRecent').onchange = () => { renderMain(); paint(); };
 $('jmcGo').onclick = runJmc;
 for (const b of $('hudTabs').querySelectorAll('.hud-tab')) b.onclick = () => {
   hudTab = b.dataset.htab; detailId = null;
@@ -2081,10 +2090,10 @@ $('ateTodayBtn').onclick = () => { const p = allPlaces.find(x => x.id === detail
 $('menuAddBtn').onclick = addMenuTags;
 $('menuInput').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addMenuTags(); } };
 for (const b of $('dayPicker').querySelectorAll('.day-btn')) b.onclick = () => toggleClosedDay(b.dataset.day);
-$('searchInput').oninput = renderMain;
+$('searchInput').oninput = () => { renderMain(); paint(); };
 for (const b of $('catChips').querySelectorAll('.filter-chip')) b.onclick = () => {
   for (const o of $('catChips').children) o.setAttribute('aria-pressed', o === b);
-  activeCat = b.dataset.cat; renderMain();
+  activeCat = b.dataset.cat; renderMain(); paint();
 };
 $('detailBack').onclick = closeSubView;
 $('detailDelPlaceBtn').onclick = () => deletePlace(detailId);
