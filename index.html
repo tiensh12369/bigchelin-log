@@ -608,9 +608,9 @@ button.pill.accent:hover { background: #1d4ed8; }
             <div class="field"><label for="jmcRadius">반경</label>
               <select id="jmcRadius">
                 <option value="500">500 m</option>
-                <option value="1000" selected>1 km</option>
+                <option value="1000">1 km</option>
                 <option value="2000">2 km</option>
-                <option value="all">전체</option>
+                <option value="all" selected>전체</option>
               </select>
             </div>
           </div>
@@ -1815,6 +1815,23 @@ function paintNow() {
     if (!active) { g.lineWidth = 1.2; g.strokeStyle = ti.color; g.stroke(); }
     g.fillStyle = active ? '#ffffff' : '#0f172a'; g.fillText(labelText, bx + 8, y + .5);
   }
+  // 새 식당 추가 시 검색/클릭으로 선택한 임시 위치 미리보기 핀
+  if (pendingCoord && !$('addView').hidden) {
+    const px = X(mx(pendingCoord[1])), py = Y(my(pendingCoord[0]));
+    g.beginPath(); g.arc(px, py, 18, 0, 7); g.fillStyle = 'rgba(124, 58, 237, 0.22)'; g.fill();
+    g.beginPath(); g.arc(px, py, 8, 0, 7); g.fillStyle = '#7c3aed'; g.fill();
+    g.lineWidth = 3; g.strokeStyle = '#ffffff'; g.stroke();
+    const pLabel = '📍 ' + (($('newName').value || '').trim() || '선택한 위치');
+    const ptw = g.measureText(pLabel).width, pbx = px + 12, pby = py - 13, pbw = ptw + 16, pbh = 26;
+    g.save();
+    g.shadowColor = 'rgba(124, 58, 237, 0.30)'; g.shadowBlur = 10; g.shadowOffsetY = 3;
+    g.fillStyle = '#7c3aed';
+    g.beginPath();
+    if (g.roundRect) g.roundRect(pbx, pby, pbw, pbh, 8); else g.rect(pbx, pby, pbw, pbh);
+    g.fill();
+    g.restore();
+    g.fillStyle = '#ffffff'; g.fillText(pLabel, pbx + 8, py + .5);
+  }
 }
 
 function zoom(d, x, y) {
@@ -1897,6 +1914,7 @@ $('map').onpointerup = $('map').onpointercancel = e => {
       if (innerWidth <= 760) setSheetState('half');
       $('newCoordText').textContent = `선택 위치: ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
       $('newName').focus();
+      paint();
     } else {
       const hit = findHit(px, py);
       if (hit) {
@@ -1989,7 +2007,8 @@ async function runKakaoPlaceSearch() {
           $('newCoordText').textContent = `선택 완료: ${d.place_name} (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
           box.hidden = true;
           flyTo(mx(lng), my(lat), 16.5);
-          toast(`"${d.place_name}" 위치가 선택되었습니다. 카테고리 확인 후 등록하세요.`);
+          paint();
+          toast(`"${d.place_name}" 위치가 지도에 표시되었습니다. 확인 후 등록하세요.`);
         };
         const row = el('div', { className: 'k-item' },
           el('div', { className: 'k-item-info' },
